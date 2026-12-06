@@ -61,6 +61,7 @@
                 <option value="geometric">Preset: Geometric Shapes (High Contrast)</option>
                 <option value="coins">Preset: Simulating Coins (Noisy Overlap)</option>
                 <option value="gradient">Preset: Continuous Gradient</option>
+                <option value="custom" disabled hidden>Custom Upload</option>
             </select>
         </div>
     </header>
@@ -118,7 +119,7 @@
                 <div id="panel-threshold" class="alg-panel flex flex-col gap-4">
                     <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
                         <p class="text-xs text-gray-400 leading-relaxed">
-                            Binarizes the image. If the pixel value is greater than the threshold, it becomes white ($255$), otherwise black ($0$). Use the manual slider or calculate the mathematically optimal Otsu's threshold.
+                            Binarizes the image. If the pixel value is greater than the threshold, it becomes white (255), otherwise black (0). Use the manual slider or calculate the mathematically optimal Otsu's threshold.
                         </p>
                     </div>
 
@@ -145,13 +146,21 @@
                             Otsu's algorithm automatically separates pixels into foreground and background by minimizing weighted intra-class variance.
                         </p>
                     </div>
+
+                    <div>
+                        <div class="text-xs text-gray-400 flex justify-between mb-1">
+                            <span>Intensity Histogram</span>
+                            <span class="text-[10px] text-gray-500">log scale &middot; click to set cutoff</span>
+                        </div>
+                        <canvas id="histogram-canvas" width="256" height="80" class="w-full h-20 bg-gray-950 border border-gray-800 rounded cursor-crosshair touch-none"></canvas>
+                    </div>
                 </div>
 
                 <!-- Panel 2: Edge Detection -->
                 <div id="panel-edge" class="alg-panel hidden flex flex-col gap-4">
                     <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
                         <p class="text-xs text-gray-400 leading-relaxed">
-                            Uses $3\times3$ Sobel Kernels to compute the horizontal ($G_x$) and vertical ($G_y$) gradients. The intensity changes emphasize boundaries.
+                            Uses 3&times;3 Sobel kernels to compute the horizontal (G<sub>x</sub>) and vertical (G<sub>y</sub>) gradients. The intensity changes emphasize boundaries.
                         </p>
                     </div>
 
@@ -176,13 +185,13 @@
                 <div id="panel-kmeans" class="alg-panel hidden flex flex-col gap-4">
                     <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
                         <p class="text-xs text-gray-400 leading-relaxed">
-                            Clusters pixel colors mathematically in 3D color space (RGB). Features are purely statistical visual elements—no context or semantics are applied.
+                            Clusters pixel colors mathematically in 3D color space (RGB). Features are purely statistical visual elements—no context or semantics are applied. Centroids start with k-means++ and the result updates live.
                         </p>
                     </div>
 
                     <div>
                         <label class="text-xs text-gray-400 flex justify-between mb-1">
-                            <span>Number of Clusters ($K$)</span>
+                            <span>Number of Clusters (K)</span>
                             <span id="kmeans-k-val" class="font-mono text-indigo-400">3</span>
                         </label>
                         <input type="range" id="kmeans-k-slider" min="2" max="8" value="3" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
@@ -196,11 +205,13 @@
                         <input type="range" id="kmeans-iter-slider" min="1" max="15" value="5" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
-                    <button onclick="runKMeans()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold py-2.5 rounded-lg shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2">
+                    <p id="kmeans-status" class="text-[11px] font-mono text-gray-500 -mt-2">&nbsp;</p>
+
+                    <button onclick="rerunKMeans()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold py-2.5 rounded-lg shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
                         </svg>
-                        Compute K-Means Clustering
+                        Re-run with New Random Start
                     </button>
                 </div>
 
@@ -215,7 +226,7 @@
                             Setup Action Required:
                         </span>
                         <p class="text-xs text-gray-300 mt-1 leading-relaxed">
-                            Click anywhere on either <strong>the image canvas</strong> to set a seed coordinate point.
+                            Click anywhere on <strong>the source image</strong> to set the seed point.
                         </p>
                     </div>
 
@@ -268,7 +279,7 @@
                             <span class="flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
                             <h2 class="text-sm font-semibold">Source Image</h2>
                         </div>
-                        <span class="text-xs text-gray-400 font-mono" id="img-dimensions">512 x 512</span>
+                        <span class="text-xs text-gray-400 font-mono" id="img-dimensions">&mdash;</span>
                     </div>
 
                     <div class="flex-1 rounded-lg overflow-hidden border border-gray-800 canvas-container flex items-center justify-center min-h-0 relative">
@@ -293,6 +304,12 @@
                             </svg>
                             Export PNG
                         </button>
+                    </div>
+
+                    <div class="flex items-center gap-3 mb-3 text-xs text-gray-400">
+                        <label for="overlay-slider" class="whitespace-nowrap">Output Opacity</label>
+                        <input type="range" id="overlay-slider" min="0" max="100" value="100" class="flex-1 accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <span id="overlay-val" class="font-mono text-indigo-400 w-10 text-right">100%</span>
                     </div>
 
                     <div class="flex-1 rounded-lg overflow-hidden border border-gray-800 canvas-container flex items-center justify-center min-h-0">
@@ -372,6 +389,8 @@
         const kmeansKVal = document.getElementById('kmeans-k-val');
         const kmeansIterSlider = document.getElementById('kmeans-iter-slider');
         const kmeansIterVal = document.getElementById('kmeans-iter-val');
+        const kmeansStatus = document.getElementById('kmeans-status');
+        let kmeansSeed = 1; // Fixed seed => stable result until the user asks for a new random start
 
         // Region Growing options
         const regionTolSlider = document.getElementById('region-tol-slider');
@@ -382,6 +401,15 @@
         const seedMarker = document.getElementById('seed-marker');
         let selectedSeed = null; // {x, y}
 
+        // Histogram & output overlay
+        const histogramCanvas = document.getElementById('histogram-canvas');
+        const ctxHistogram = histogramCanvas.getContext('2d');
+        const overlaySlider = document.getElementById('overlay-slider');
+        const overlayVal = document.getElementById('overlay-val');
+        const resultCanvas = document.createElement('canvas'); // Holds the raw algorithm output
+        const ctxResult = resultCanvas.getContext('2d');
+        let lastOutput = null;
+
         // Base image storage
         let baseImage = new Image();
 
@@ -391,6 +419,17 @@
             setupEventListeners();
         };
 
+        // Coalesce rapid slider events into one processing pass per frame
+        let processPending = false;
+        function scheduleProcess() {
+            if (processPending) return;
+            processPending = true;
+            requestAnimationFrame(() => {
+                processPending = false;
+                processImage();
+            });
+        }
+
         function setupEventListeners() {
             // Preset selector Change
             presetSelector.addEventListener('change', (e) => {
@@ -399,51 +438,63 @@
 
             // Image file loader
             imageLoader.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                e.target.value = ''; // Allow re-uploading the same file
+                if (!file) return;
+
                 const reader = new FileReader();
                 reader.onload = function(event) {
-                    baseImage = new Image();
-                    baseImage.onload = function() {
-                        resetCanvasWithImage(baseImage);
+                    const img = new Image();
+                    img.onload = function() {
+                        presetSelector.value = 'custom';
+                        resetCanvasWithImage(img);
                     };
-                    baseImage.src = event.target.result;
+                    img.onerror = function() {
+                        alert('Could not load that file as an image.');
+                    };
+                    img.src = event.target.result;
                 };
-                if (e.target.files[0]) {
-                    reader.readAsDataURL(e.target.files[0]);
-                }
+                reader.readAsDataURL(file);
             });
 
             // Interactive inputs
             blurSlider.addEventListener('input', (e) => {
                 blurVal.innerText = `${e.target.value}px`;
-                processImage();
+                scheduleProcess();
             });
 
             threshSlider.addEventListener('input', (e) => {
                 threshVal.innerText = e.target.value;
-                processImage();
+                scheduleProcess();
             });
 
             edgeCutoffSlider.addEventListener('input', (e) => {
                 edgeCutoffVal.innerText = e.target.value;
-                processImage();
+                scheduleProcess();
             });
 
             kmeansKSlider.addEventListener('input', (e) => {
                 kmeansKVal.innerText = e.target.value;
+                scheduleProcess();
             });
             kmeansIterSlider.addEventListener('input', (e) => {
                 kmeansIterVal.innerText = e.target.value;
+                scheduleProcess();
             });
 
             regionTolSlider.addEventListener('input', (e) => {
                 regionTolVal.innerText = e.target.value;
-                if (selectedSeed) {
-                    processImage();
-                }
+                scheduleProcess();
+            });
+            regionDiagonal.addEventListener('change', scheduleProcess);
+
+            overlaySlider.addEventListener('input', (e) => {
+                overlayVal.innerText = `${e.target.value}%`;
+                renderOutput(lastOutput);
             });
 
-            // Coordinate clicks on canvas-input for Region Growing
-            canvasInput.addEventListener('mousedown', (e) => {
+            // Seed selection on the source image (mouse, pen and touch)
+            canvasInput.addEventListener('pointerdown', (e) => {
                 const rect = canvasInput.getBoundingClientRect();
                 const scaleX = canvasInput.width / rect.width;
                 const scaleY = canvasInput.height / rect.height;
@@ -454,12 +505,34 @@
                     setSelectedSeed(x, y);
                 }
             });
+
+            // Click / drag on the histogram to pick a manual cutoff
+            const setCutoffFromHistogram = (e) => {
+                const rect = histogramCanvas.getBoundingClientRect();
+                const value = Math.max(0, Math.min(255, Math.round(((e.clientX - rect.left) / rect.width) * 255)));
+                if (thresholdMethod !== 'manual') setThresholdMethod('manual');
+                threshSlider.value = value;
+                threshVal.innerText = value;
+                scheduleProcess();
+            };
+            histogramCanvas.addEventListener('pointerdown', (e) => {
+                histogramCanvas.setPointerCapture(e.pointerId);
+                setCutoffFromHistogram(e);
+            });
+            histogramCanvas.addEventListener('pointermove', (e) => {
+                if (histogramCanvas.hasPointerCapture(e.pointerId)) setCutoffFromHistogram(e);
+            });
+
+            // Keep the seed marker aligned whenever the layout changes
+            const observer = new ResizeObserver(positionSeedMarker);
+            observer.observe(canvasInput);
+            observer.observe(seedMarker.parentElement);
         }
 
         // Switch workspace tabs
         function switchAlgorithm(alg) {
             activeAlgorithm = alg;
-            
+
             // Toggle Tab UI
             document.querySelectorAll('.alg-tab').forEach(btn => {
                 btn.className = "alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all";
@@ -471,16 +544,11 @@
             document.querySelectorAll('.alg-panel').forEach(p => p.classList.add('hidden'));
             document.getElementById(`panel-${alg}`).classList.remove('hidden');
 
-            if (alg === 'region') {
-                seedMarker.classList.remove('hidden');
-                if (!selectedSeed) {
-                    // Default to center pixel if nothing selected yet
-                    setSelectedSeed(Math.floor(canvasInput.width / 2), Math.floor(canvasInput.height / 2));
-                }
-            } else {
-                seedMarker.classList.add('hidden');
+            if (alg === 'region' && !selectedSeed) {
+                // Default to center pixel if nothing selected yet
+                assignSeed(Math.floor(canvasInput.width / 2), Math.floor(canvasInput.height / 2));
             }
-
+            positionSeedMarker();
             processImage();
         }
 
@@ -527,37 +595,52 @@
             processImage();
         }
 
-        function setSelectedSeed(x, y) {
+        // Store the seed without reprocessing (seed color is read during region growing)
+        function assignSeed(x, y) {
             selectedSeed = { x, y };
-            
-            // Read coordinate color
-            const imgData = ctxInput.getImageData(x, y, 1, 1).data;
-            const r = imgData[0];
-            const g = imgData[1];
-            const b = imgData[2];
-
             regionSeedCoord.innerText = `(${x}, ${y})`;
-            regionSeedColor.innerText = `rgb(${r},${g},${b})`;
-            
-            // Reposition physical marker
-            const rect = canvasInput.getBoundingClientRect();
-            const posX = rect.left + (x / canvasInput.width) * rect.width;
-            const posY = rect.top + (y / canvasInput.height) * rect.height;
+        }
 
-            seedMarker.style.left = `${posX + window.scrollX}px`;
-            seedMarker.style.top = `${posY + window.scrollY}px`;
-            
+        function setSelectedSeed(x, y) {
+            assignSeed(x, y);
+            positionSeedMarker();
             if (activeAlgorithm === 'region') {
                 processImage();
             }
         }
 
-        // Reposition target seed marker on window resize to ensure correct position in iframe
-        window.addEventListener('resize', () => {
-            if (selectedSeed && activeAlgorithm === 'region') {
-                setSelectedSeed(selectedSeed.x, selectedSeed.y);
+        // Place the marker over the seed pixel, relative to its (position: relative) container
+        function positionSeedMarker() {
+            if (!selectedSeed || activeAlgorithm !== 'region') {
+                seedMarker.classList.add('hidden');
+                return;
             }
-        });
+            seedMarker.classList.remove('hidden');
+
+            const container = seedMarker.parentElement;
+            const canvasRect = canvasInput.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            const posX = canvasRect.left - containerRect.left - container.clientLeft
+                + ((selectedSeed.x + 0.5) / canvasInput.width) * canvasRect.width;
+            const posY = canvasRect.top - containerRect.top - container.clientTop
+                + ((selectedSeed.y + 0.5) / canvasInput.height) * canvasRect.height;
+
+            seedMarker.style.left = `${posX}px`;
+            seedMarker.style.top = `${posY}px`;
+        }
+
+        // Called whenever a new preset or upload becomes the base image
+        function onBaseImageReady() {
+            selectedSeed = null;
+            regionSeedCoord.innerText = 'Not selected';
+            regionSeedColor.innerText = '---';
+
+            if (activeAlgorithm === 'region') {
+                assignSeed(Math.floor(canvasInput.width / 2), Math.floor(canvasInput.height / 2));
+            }
+            positionSeedMarker();
+            processImage();
+        }
 
         // Generates preloaded visuals to avoid remote canvas cross-origin blocks
         function loadPreset(type) {
@@ -644,11 +727,7 @@
             // Save state and build pipeline
             baseImage = new Image();
             baseImage.src = canvasInput.toDataURL();
-            baseImage.onload = () => {
-                selectedSeed = null;
-                seedMarker.classList.add('hidden');
-                processImage();
-            };
+            baseImage.onload = onBaseImageReady;
         }
 
         // Pipeline Orchestrator
@@ -679,23 +758,38 @@
             ctxInput.putImageData(imgDataInput, 0, 0);
 
             // Execute selected classical algorithm
-            let imgDataOutput;
+            let imgDataOutput = null;
 
             if (activeAlgorithm === 'threshold') {
                 imgDataOutput = applyThreshold(imgDataInput);
             } else if (activeAlgorithm === 'edge') {
                 imgDataOutput = applySobelEdges(imgDataInput);
             } else if (activeAlgorithm === 'kmeans') {
-                // K-Means is handled asynchronously / manually via runKMeans button.
-                // We show input copy or wait.
-                imgDataOutput = ctxInput.getImageData(0, 0, canvasInput.width, canvasInput.height);
+                imgDataOutput = applyKMeans(imgDataInput);
             } else if (activeAlgorithm === 'region') {
                 imgDataOutput = applyRegionGrowing(imgDataInput);
             }
 
-            if (imgDataOutput) {
-                ctxOutput.putImageData(imgDataOutput, 0, 0);
+            lastOutput = imgDataOutput;
+            renderOutput(imgDataOutput);
+        }
+
+        // Draw the algorithm output, optionally blended over the (preprocessed) source image
+        function renderOutput(imgData) {
+            ctxOutput.clearRect(0, 0, canvasOutput.width, canvasOutput.height);
+            if (!imgData) return;
+
+            resultCanvas.width = imgData.width;
+            resultCanvas.height = imgData.height;
+            ctxResult.putImageData(imgData, 0, 0);
+
+            const opacity = parseInt(overlaySlider.value) / 100;
+            if (opacity < 1) {
+                ctxOutput.drawImage(canvasInput, 0, 0);
             }
+            ctxOutput.globalAlpha = opacity;
+            ctxOutput.drawImage(resultCanvas, 0, 0);
+            ctxOutput.globalAlpha = 1;
         }
 
         // Grayscale Processor
@@ -811,19 +905,22 @@
         // ALGORITHM 1: THRESHOLDING
         function applyThreshold(imgData) {
             const data = imgData.data;
+            const histogram = computeHistogram(imgData);
             let limit = parseInt(threshSlider.value);
 
             if (thresholdMethod === 'otsu') {
-                limit = computeOtsuThreshold(imgData);
+                limit = computeOtsuThreshold(histogram, imgData.width * imgData.height);
                 otsuComputedVal.innerText = limit;
             }
+            drawHistogram(histogram, limit);
 
             const outImg = ctxOutput.createImageData(imgData.width, imgData.height);
             const outData = outImg.data;
 
             for (let i = 0; i < data.length; i += 4) {
                 const intensity = data[i]; // Grayscale expected
-                const outputVal = intensity >= limit ? 255 : 0;
+                // Strictly greater: Otsu's threshold belongs to the background class
+                const outputVal = intensity > limit ? 255 : 0;
                 outData[i] = outputVal;
                 outData[i+1] = outputVal;
                 outData[i+2] = outputVal;
@@ -832,17 +929,39 @@
             return outImg;
         }
 
-        // Otsu's optimal global variance separation 
-        function computeOtsuThreshold(imgData) {
+        // 256-bin intensity histogram (reads the red channel; image is grayscale here)
+        function computeHistogram(imgData) {
             const data = imgData.data;
-            const histogram = new Array(256).fill(0);
-            const total = imgData.width * imgData.height;
-
-            // Fill Histogram
+            const histogram = new Uint32Array(256);
             for (let i = 0; i < data.length; i += 4) {
                 histogram[data[i]]++;
             }
+            return histogram;
+        }
 
+        // Draw histogram bars (log scale) with the active cutoff marked
+        function drawHistogram(histogram, cutoff) {
+            const w = histogramCanvas.width;
+            const h = histogramCanvas.height;
+            ctxHistogram.clearRect(0, 0, w, h);
+
+            let max = 0;
+            for (let i = 0; i < 256; i++) max = Math.max(max, histogram[i]);
+            const logMax = Math.log1p(max) || 1;
+
+            for (let i = 0; i < 256; i++) {
+                if (!histogram[i]) continue;
+                const barH = Math.max(1, (Math.log1p(histogram[i]) / logMax) * (h - 2));
+                ctxHistogram.fillStyle = i > cutoff ? '#a5b4fc' : '#4b5563'; // light = becomes white, gray = becomes black
+                ctxHistogram.fillRect(i, h - barH, 1, barH);
+            }
+
+            ctxHistogram.fillStyle = '#f87171';
+            ctxHistogram.fillRect(cutoff, 0, 1, h);
+        }
+
+        // Otsu's optimal global variance separation 
+        function computeOtsuThreshold(histogram, total) {
             let sum = 0;
             for (let i = 0; i < 256; i++) {
                 sum += i * histogram[i];
@@ -884,6 +1003,9 @@
             const outImg = ctxOutput.createImageData(width, height);
             const dst = outImg.data;
             const cutoff = parseInt(edgeCutoffSlider.value);
+
+            // Start fully opaque black so the 1px border (no full 3x3 neighborhood) isn't transparent
+            for (let i = 3; i < dst.length; i += 4) dst[i] = 255;
 
             // Sobel Operators
             const kx = [
@@ -933,103 +1055,129 @@
             return outImg;
         }
 
-        // ALGORITHM 3: K-MEANS COLOR CLUSTERING (Asynchronous to handle iterations smoothly)
-        function runKMeans() {
-            // Build visual pipeline setup
+        // ALGORITHM 3: K-MEANS COLOR CLUSTERING (k-means++ initialization, seeded for repeatable results)
+
+        // Small seeded PRNG (mulberry32) so a given seed always gives the same clustering
+        function mulberry32(seed) {
+            return function() {
+                seed |= 0;
+                seed = (seed + 0x6D2B79F5) | 0;
+                let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // Button: pick a new random start and recompute
+        function rerunKMeans() {
+            kmeansSeed = (Math.random() * 4294967296) >>> 0;
+            processImage();
+        }
+
+        function applyKMeans(imgData) {
             const k = parseInt(kmeansKSlider.value);
             const maxIterations = parseInt(kmeansIterSlider.value);
+            const src = imgData.data;
+            const n = imgData.width * imgData.height;
+            const rand = mulberry32(kmeansSeed);
 
-            let imgDataInput = ctxInput.getImageData(0, 0, canvasInput.width, canvasInput.height);
-            const width = imgDataInput.width;
-            const height = imgDataInput.height;
-            const pixels = imgDataInput.data;
+            const centroids = new Float64Array(k * 3);
+            const labels = new Uint8Array(n);
 
-            // Structure data: Array of color objects
-            const dataset = [];
-            for (let i = 0; i < pixels.length; i += 4) {
-                dataset.push({
-                    r: pixels[i],
-                    g: pixels[i+1],
-                    b: pixels[i+2],
-                    idx: i
-                });
+            // Squared Euclidean distance between pixel p and centroid c in RGB space
+            const dist2 = (p, c) => {
+                const dr = src[p * 4] - centroids[c * 3];
+                const dg = src[p * 4 + 1] - centroids[c * 3 + 1];
+                const db = src[p * 4 + 2] - centroids[c * 3 + 2];
+                return dr * dr + dg * dg + db * db;
+            };
+            const setCentroidFromPixel = (c, p) => {
+                centroids[c * 3] = src[p * 4];
+                centroids[c * 3 + 1] = src[p * 4 + 1];
+                centroids[c * 3 + 2] = src[p * 4 + 2];
+            };
+
+            // Step 1: k-means++ initialization (spread initial centroids apart)
+            setCentroidFromPixel(0, Math.floor(rand() * n));
+            const nearest = new Float64Array(n).fill(Infinity);
+            for (let c = 1; c < k; c++) {
+                let total = 0;
+                for (let p = 0; p < n; p++) {
+                    const d = dist2(p, c - 1);
+                    if (d < nearest[p]) nearest[p] = d;
+                    total += nearest[p];
+                }
+                let pick = Math.floor(rand() * n); // Fallback if every pixel is identical
+                if (total > 0) {
+                    let r = rand() * total;
+                    for (let p = 0; p < n; p++) {
+                        r -= nearest[p];
+                        if (r <= 0) { pick = p; break; }
+                    }
+                }
+                setCentroidFromPixel(c, pick);
             }
 
-            // Step 1: Initialize random K centroids from dataset pixels
-            let centroids = [];
-            for (let i = 0; i < k; i++) {
-                const randomIdx = Math.floor(Math.random() * dataset.length);
-                centroids.push({
-                    r: dataset[randomIdx].r,
-                    g: dataset[randomIdx].g,
-                    b: dataset[randomIdx].b
-                });
-            }
+            // Step 2 & 3: Iterate Assignment & Centroid update until stable
+            let iterationsRun = 0;
+            let converged = false;
+            const sums = new Float64Array(k * 3);
+            const counts = new Uint32Array(k);
 
-            // Simple euclidean distance inside color space
-            function distance(p1, p2) {
-                return Math.sqrt(
-                    (p1.r - p2.r)**2 +
-                    (p1.g - p2.g)**2 +
-                    (p1.b - p2.b)**2
-                );
-            }
-
-            // Step 2 & 3: Iterate Assignment & Centroid update
             for (let iter = 0; iter < maxIterations; iter++) {
-                const clusters = Array.from({ length: k }, () => []);
+                iterationsRun = iter + 1;
+                let changed = 0;
+                sums.fill(0);
+                counts.fill(0);
 
                 // Assignment Step
-                for (let i = 0; i < dataset.length; i++) {
-                    const pixel = dataset[i];
-                    let minDist = Infinity;
-                    let closestCentroidIdx = 0;
-
+                for (let p = 0; p < n; p++) {
+                    let best = 0;
+                    let bestDist = Infinity;
                     for (let c = 0; c < k; c++) {
-                        const dist = distance(pixel, centroids[c]);
-                        if (dist < minDist) {
-                            minDist = dist;
-                            closestCentroidIdx = c;
+                        const d = dist2(p, c);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            best = c;
                         }
                     }
-                    clusters[closestCentroidIdx].push(pixel);
-                    pixel.cluster = closestCentroidIdx;
+                    if (labels[p] !== best) changed++;
+                    labels[p] = best;
+                    counts[best]++;
+                    sums[best * 3] += src[p * 4];
+                    sums[best * 3 + 1] += src[p * 4 + 1];
+                    sums[best * 3 + 2] += src[p * 4 + 2];
                 }
 
-                // Update Step
+                // Update Step (empty clusters keep their previous centroid)
                 for (let c = 0; c < k; c++) {
-                    const clusterPixels = clusters[c];
-                    if (clusterPixels.length === 0) continue;
+                    if (counts[c] === 0) continue;
+                    centroids[c * 3] = sums[c * 3] / counts[c];
+                    centroids[c * 3 + 1] = sums[c * 3 + 1] / counts[c];
+                    centroids[c * 3 + 2] = sums[c * 3 + 2] / counts[c];
+                }
 
-                    let sumR = 0, sumG = 0, sumB = 0;
-                    for (let i = 0; i < clusterPixels.length; i++) {
-                        sumR += clusterPixels[i].r;
-                        sumG += clusterPixels[i].g;
-                        sumB += clusterPixels[i].b;
-                    }
-                    centroids[c] = {
-                        r: Math.round(sumR / clusterPixels.length),
-                        g: Math.round(sumG / clusterPixels.length),
-                        b: Math.round(sumB / clusterPixels.length)
-                    };
+                if (iter > 0 && changed === 0) {
+                    converged = true;
+                    break;
                 }
             }
 
-            // Generate Output Visual
-            const outImg = ctxOutput.createImageData(width, height);
+            kmeansStatus.innerText = converged
+                ? `Converged after ${iterationsRun} of max ${maxIterations} iterations`
+                : `Stopped at max ${maxIterations} iterations (not fully converged)`;
+
+            // Generate Output Visual: each pixel takes its cluster's mean color
+            const outImg = ctxOutput.createImageData(imgData.width, imgData.height);
             const outData = outImg.data;
-
-            for (let i = 0; i < dataset.length; i++) {
-                const pixel = dataset[i];
-                const clusterCentroid = centroids[pixel.cluster];
-                
-                outData[pixel.idx] = clusterCentroid.r;
-                outData[pixel.idx+1] = clusterCentroid.g;
-                outData[pixel.idx+2] = clusterCentroid.b;
-                outData[pixel.idx+3] = 255;
+            for (let p = 0; p < n; p++) {
+                const c = labels[p];
+                outData[p * 4] = Math.round(centroids[c * 3]);
+                outData[p * 4 + 1] = Math.round(centroids[c * 3 + 1]);
+                outData[p * 4 + 2] = Math.round(centroids[c * 3 + 2]);
+                outData[p * 4 + 3] = 255;
             }
-
-            ctxOutput.putImageData(outImg, 0, 0);
+            return outImg;
         }
 
         // ALGORITHM 4: REGION GROWING
@@ -1047,67 +1195,58 @@
             const sx = selectedSeed.x;
             const sy = selectedSeed.y;
             const tolerance = parseInt(regionTolSlider.value);
+            const toleranceSq = tolerance * tolerance;
             const use8Connectivity = regionDiagonal.checked;
 
-            // Seed color reference values
+            // Seed color reference values (taken after preprocessing)
             const seedIdx = (sy * width + sx) * 4;
             const seedR = src[seedIdx];
             const seedG = src[seedIdx+1];
             const seedB = src[seedIdx+2];
+            regionSeedColor.innerText = `rgb(${seedR},${seedG},${seedB})`;
 
-            // Setup tracking matrices
+            // Neighborhood structure
+            const offsets = use8Connectivity
+                ? [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]
+                : [[0, -1], [-1, 0], [1, 0], [0, 1]];
+
+            // BFS with a typed-array queue (each pixel is enqueued at most once)
             const visited = new Uint8Array(width * height);
-            const queue = [];
-
-            // Add Seed coordinate to queue
-            queue.push({ x: sx, y: sy });
+            const queue = new Int32Array(width * height);
+            let head = 0;
+            let tail = 0;
+            queue[tail++] = sy * width + sx;
             visited[sy * width + sx] = 1;
 
-            while (queue.length > 0) {
-                const current = queue.shift();
-                const cx = current.x;
-                const cy = current.y;
+            while (head < tail) {
+                const current = queue[head++];
+                const cx = current % width;
+                const cy = (current - cx) / width;
 
-                // Colorize clustered region as target highlight (Neon Green overlay)
-                const currentIdx = (cy * width + cx) * 4;
+                // Colorize grown region as target highlight (Neon Green overlay)
+                const currentIdx = current * 4;
                 dst[currentIdx] = 16;
                 dst[currentIdx+1] = 185;
                 dst[currentIdx+2] = 129;
                 dst[currentIdx+3] = 255;
 
-                // Define neighborhood structure
-                let neighbors = [];
-                if (use8Connectivity) {
-                    neighbors = [
-                        {x: cx - 1, y: cy - 1}, {x: cx, y: cy - 1}, {x: cx + 1, y: cy - 1},
-                        {x: cx - 1, y: cy},                         {x: cx + 1, y: cy},
-                        {x: cx - 1, y: cy + 1}, {x: cx, y: cy + 1}, {x: cx + 1, y: cy + 1}
-                    ];
-                } else {
-                    neighbors = [
-                        {x: cx, y: cy - 1},
-                        {x: cx - 1, y: cy}, {x: cx + 1, y: cy},
-                        {x: cx, y: cy + 1}
-                    ];
-                }
+                for (const [dx, dy] of offsets) {
+                    const nx = cx + dx;
+                    const ny = cy + dy;
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
 
-                for (let n of neighbors) {
-                    if (n.x >= 0 && n.x < width && n.y >= 0 && n.y < height) {
-                        const nIdx = n.y * width + n.x;
-                        if (visited[nIdx] === 0) {
-                            const pIdx = nIdx * 4;
-                            const pr = src[pIdx];
-                            const pg = src[pIdx+1];
-                            const pb = src[pIdx+2];
+                    const nIdx = ny * width + nx;
+                    if (visited[nIdx]) continue;
 
-                            // Distance evaluation (Euclidean or absolute intensity difference)
-                            const dist = Math.sqrt((pr - seedR)**2 + (pg - seedG)**2 + (pb - seedB)**2);
+                    const pIdx = nIdx * 4;
+                    const dr = src[pIdx] - seedR;
+                    const dg = src[pIdx+1] - seedG;
+                    const db = src[pIdx+2] - seedB;
 
-                            if (dist <= tolerance) {
-                                queue.push(n);
-                                visited[nIdx] = 1;
-                            }
-                        }
+                    // Euclidean color distance to the seed
+                    if (dr * dr + dg * dg + db * db <= toleranceSq) {
+                        visited[nIdx] = 1;
+                        queue[tail++] = nIdx;
                     }
                 }
             }
@@ -1117,10 +1256,7 @@
                 if (visited[i] === 0) {
                     const idx = i * 4;
                     // Draw original desaturated background
-                    const r = src[idx];
-                    const g = src[idx+1];
-                    const b = src[idx+2];
-                    const gray = 0.2 * r + 0.2 * g + 0.2 * b; // highly dimmed
+                    const gray = 0.2 * (src[idx] + src[idx+1] + src[idx+2]); // highly dimmed
                     dst[idx] = gray;
                     dst[idx+1] = gray;
                     dst[idx+2] = gray + 10; // Blue shift
@@ -1164,11 +1300,7 @@
 
             baseImage = new Image();
             baseImage.src = canvasInput.toDataURL();
-            baseImage.onload = () => {
-                selectedSeed = null;
-                seedMarker.classList.add('hidden');
-                processImage();
-            };
+            baseImage.onload = onBaseImageReady;
         }
     </script>
 </body>

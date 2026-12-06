@@ -5,9 +5,9 @@ An interactive, browser-based playground for exploring **classical (pre-deep-lea
 ## Features
 
 - **Four segmentation algorithms**
-  - **Thresholding**: intensity-based binarization with a manual cutoff or automatic **Otsu's method**
+  - **Thresholding**: intensity-based binarization with a manual cutoff or automatic **Otsu's method**, plus a live **intensity histogram** (click it to set the cutoff)
   - **Edge Detection**: 3×3 **Sobel** operator, shown as gradient magnitude or binary edges
-  - **K-Means**: color clustering in RGB space (adjustable `K` and iteration count)
+  - **K-Means**: color clustering in RGB space with **k-means++** initialization, live updates and a convergence status
   - **Region Growing**: seed-based flood fill with a color tolerance and optional 8-connectivity
 - **Preprocessing**: Gaussian blur (noise reduction) and a forced grayscale toggle
 - **Image input**: upload your own image or use a built-in preset
@@ -15,6 +15,8 @@ An interactive, browser-based playground for exploring **classical (pre-deep-lea
   - Simulated coins (noisy overlap)
   - Continuous gradient
 - **Side-by-side view** of the source and the segmented output
+- **Output opacity slider** to blend the segmentation over the source image
+- **Mouse and touch** support for picking region-growing seeds
 - **Export** the result as a PNG
 - **"Semantic Gap" panel** explaining why handcrafted methods fall short and how deep learning addresses it
 
@@ -42,14 +44,15 @@ An interactive, browser-based playground for exploring **classical (pre-deep-lea
 4. Tune the algorithm's parameters:
    - *Thresholding*: drag the cutoff slider, or switch to **Otsu's Auto**
    - *Edge Detection*: set the sensitivity and choose a visualization mode
-   - *K-Means*: set `K` and max iterations, then click **Compute K-Means Clustering**
-   - *Region Growing*: click on the source image to place a seed, then adjust the tolerance
-5. Click **Export PNG** to save the output.
+   - *K-Means*: set `K` and max iterations (updates live); click **Re-run with New Random Start** to try different initial centroids
+   - *Region Growing*: click or tap the source image to place a seed, then adjust the tolerance
+5. Use **Output Opacity** to compare the result against the source.
+6. Click **Export PNG** to save the output.
 
 ## Notes
 
 - Uploaded images are downscaled to a maximum of **350 px** on the longest side to keep processing responsive.
-- K-Means uses random centroid initialization, so results can vary between runs.
+- K-Means uses a seeded random start, so results stay stable while you tweak settings; a re-run picks a new seed.
 
 ## Tech Stack
 
