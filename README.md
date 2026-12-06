@@ -21,7 +21,7 @@ An interactive, browser-based playground for exploring **classical (pre-deep-lea
 - **Side-by-side view** of the source and the segmented output
 - **Output opacity slider** to blend the segmentation over the source image
 - **Mouse and touch** support for picking region-growing seeds
-- **Light and dark themes** with a toggle in the header (follows your system setting until you pick one; the choice is remembered)
+- **Modern interface**: light and dark themes with a toggle in the header (follows your system setting until you pick one; the choice is remembered), the Geist typeface, icon tabs, segmented controls and filled sliders
 - **Export** the result as a PNG
 - **"Semantic Gap" panel** explaining why handcrafted methods fall short and how deep learning addresses it
 
@@ -75,6 +75,8 @@ npm run build:css    # or: npm run watch:css
 
 Then commit the updated `css/tailwind.css`.
 
+The [Geist](https://github.com/vercel/geist-font) fonts are bundled in `fonts/` (SIL Open Font License, see `fonts/OFL-Geist.txt`). To refresh them from the npm packages, run `npm run copy:fonts`.
+
 ## Deployment
 
 The site is served by **GitHub Pages** from the `main` branch root (`.nojekyll` skips the Jekyll build). Pushing to `main` updates the live demo.
@@ -83,3 +85,4 @@ The site is served by **GitHub Pages** from the `main` branch root (`.nojekyll` 
 
 - HTML5 Canvas and vanilla JavaScript (all algorithms implemented from scratch)
 - Tailwind CSS v3 (prebuilt, no CDN)
+- Geist and Geist Mono fonts (bundled locally)

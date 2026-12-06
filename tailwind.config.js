@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const defaultTheme = require('tailwindcss/defaultTheme');
+
 const token = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
 
 module.exports = {
@@ -8,6 +10,10 @@ module.exports = {
   darkMode: 'class',
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Geist', ...defaultTheme.fontFamily.sans],
+        mono: ['"Geist Mono"', ...defaultTheme.fontFamily.mono],
+      },
       colors: {
         page: token('page'),
         panel: token('panel'),
@@ -17,11 +23,13 @@ module.exports = {
         fg: { DEFAULT: token('fg'), soft: token('fg-soft') },
         muted: token('muted'),
         subtle: token('subtle'),
+        'on-accent': token('on-accent'),
         accent: {
           DEFAULT: token('accent'),
           hover: token('accent-hover'),
           fg: token('accent-fg'),
           soft: token('accent-soft'),
+          2: token('accent-2'),
         },
       },
     },
