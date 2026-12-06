@@ -6,50 +6,36 @@
     <title>Classical Image Segmentation Playground</title>
     <!-- Tailwind CSS (prebuilt locally so the app works offline; rebuild with `npm run build:css`) -->
     <link rel="stylesheet" href="css/tailwind.css">
-    <style>
-        /* Custom scrollbar for clean UI */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #1f2937;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #4b5563;
-            border-radius: 3px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #6b7280;
-        }
-        /* Custom styling for canvas workspace */
-        .canvas-container {
-            position: relative;
-            background-image: radial-gradient(#374151 1px, transparent 1px);
-            background-size: 16px 16px;
-        }
-    </style>
+    <script>
+        // Apply the saved theme (or the system preference) before first paint to avoid a flash
+        (function () {
+            let theme = null;
+            try { theme = localStorage.getItem('theme'); } catch (e) {}
+            if (!theme) theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+        })();
+    </script>
 </head>
-<body class="bg-gray-950 text-gray-100 min-h-screen font-sans flex flex-col">
+<body class="bg-page text-fg min-h-screen font-sans flex flex-col transition-colors">
 
     <!-- Header -->
-    <header class="border-b border-gray-800 bg-gray-900/80 backdrop-blur px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-50">
+    <header class="border-b border-line bg-panel/80 backdrop-blur px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-50">
         <div class="flex items-center gap-3">
-            <div class="p-2 bg-indigo-600 rounded-lg text-white">
+            <div class="p-2 bg-accent rounded-lg text-white">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
                 </svg>
             </div>
             <div>
-                <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r bg-clip-text text-transparent from-white via-gray-100 to-indigo-400">Classical Segmentation Playground</h1>
-                <p class="text-xs text-gray-400">Interact with pre-deep-learning handcrafted computer vision algorithms</p>
+                <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r bg-clip-text text-transparent from-fg via-fg to-accent-fg">Classical Segmentation Playground</h1>
+                <p class="text-xs text-muted">Interact with pre-deep-learning handcrafted computer vision algorithms</p>
             </div>
         </div>
 
         <div class="flex items-center flex-wrap gap-3">
             <!-- File Upload -->
-            <label class="cursor-pointer flex items-center gap-2 bg-gray-800 hover:bg-gray-700 text-sm font-medium px-4 py-2 rounded-lg border border-gray-700 transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <label class="cursor-pointer flex items-center gap-2 bg-control hover:bg-control-hover text-sm font-medium px-4 py-2 rounded-lg border border-line-strong transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-accent-fg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
                 Upload Image
@@ -57,12 +43,24 @@
             </label>
 
             <!-- Presets -->
-            <select id="presetSelector" class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-200">
+            <select id="presetSelector" class="bg-control border border-line-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent text-fg">
                 <option value="geometric">Preset: Geometric Shapes (High Contrast)</option>
                 <option value="coins">Preset: Simulating Coins (Noisy Overlap)</option>
                 <option value="gradient">Preset: Continuous Gradient</option>
                 <option value="custom" disabled hidden>Custom Upload</option>
             </select>
+
+            <!-- Light / dark theme toggle -->
+            <button id="theme-toggle" onclick="toggleTheme()" class="p-2 rounded-lg border border-line-strong bg-control hover:bg-control-hover text-fg-soft transition-all" title="Toggle light / dark theme" aria-label="Toggle light / dark theme">
+                <!-- Moon (shown in light mode) -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+                <!-- Sun (shown in dark mode) -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+            </button>
         </div>
     </header>
 
@@ -70,33 +68,33 @@
     <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 overflow-hidden">
         
         <!-- Left: Algorithm Sidebar & Controls -->
-        <section class="lg:col-span-4 bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-6 overflow-y-auto max-h-[calc(100vh-140px)] shadow-xl">
+        <section class="lg:col-span-4 bg-panel border border-line rounded-xl p-5 flex flex-col gap-6 overflow-y-auto max-h-[calc(100vh-140px)] shadow-xl">
             
             <!-- Algorithm Tabs -->
             <div>
-                <span class="text-xs font-semibold tracking-wider text-indigo-400 uppercase">Select Algorithm</span>
+                <span class="text-xs font-semibold tracking-wider text-accent-fg uppercase">Select Algorithm</span>
                 <div class="grid grid-cols-2 gap-2 mt-2">
-                    <button id="tab-threshold" onclick="switchAlgorithm('threshold')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border text-left flex flex-col transition-all bg-indigo-950/40 border-indigo-500 text-indigo-200">
+                    <button id="tab-threshold" onclick="switchAlgorithm('threshold')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border text-left flex flex-col transition-all bg-accent-soft border-accent text-accent-fg">
                         <span class="font-semibold">Thresholding</span>
                         <span class="text-[10px]">Global &amp; Adaptive</span>
                     </button>
-                    <button id="tab-edge" onclick="switchAlgorithm('edge')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
+                    <button id="tab-edge" onclick="switchAlgorithm('edge')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-line text-muted hover:border-line-strong hover:text-fg text-left flex flex-col transition-all">
                         <span class="font-semibold">Edge Detection</span>
                         <span class="text-[10px]">Sobel Operator</span>
                     </button>
-                    <button id="tab-canny" onclick="switchAlgorithm('canny')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
+                    <button id="tab-canny" onclick="switchAlgorithm('canny')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-line text-muted hover:border-line-strong hover:text-fg text-left flex flex-col transition-all">
                         <span class="font-semibold">Canny Edges</span>
                         <span class="text-[10px]">Multi-stage Detector</span>
                     </button>
-                    <button id="tab-kmeans" onclick="switchAlgorithm('kmeans')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
+                    <button id="tab-kmeans" onclick="switchAlgorithm('kmeans')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-line text-muted hover:border-line-strong hover:text-fg text-left flex flex-col transition-all">
                         <span class="font-semibold">K-Means</span>
                         <span class="text-[10px]">Color Clustering</span>
                     </button>
-                    <button id="tab-region" onclick="switchAlgorithm('region')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
+                    <button id="tab-region" onclick="switchAlgorithm('region')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-line text-muted hover:border-line-strong hover:text-fg text-left flex flex-col transition-all">
                         <span class="font-semibold">Region Growing</span>
                         <span class="text-[10px]">Seed & Similarity</span>
                     </button>
-                    <button id="tab-watershed" onclick="switchAlgorithm('watershed')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
+                    <button id="tab-watershed" onclick="switchAlgorithm('watershed')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-line text-muted hover:border-line-strong hover:text-fg text-left flex flex-col transition-all">
                         <span class="font-semibold">Watershed</span>
                         <span class="text-[10px]">Topographic Flooding</span>
                     </button>
@@ -104,183 +102,183 @@
             </div>
 
             <!-- Preprocessing Tools -->
-            <div class="border-t border-gray-800 pt-4">
+            <div class="border-t border-line pt-4">
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-semibold tracking-wider text-gray-400 uppercase">Preprocessing</span>
-                    <button id="btn-grayscale" onclick="toggleGrayscale()" class="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded transition-all text-indigo-300">
+                    <span class="text-xs font-semibold tracking-wider text-muted uppercase">Preprocessing</span>
+                    <button id="btn-grayscale" onclick="toggleGrayscale()" class="text-xs bg-control hover:bg-control-hover border border-line-strong px-2.5 py-1 rounded transition-all text-accent-fg">
                         Force Grayscale: OFF
                     </button>
                 </div>
                 <div>
-                    <label class="text-xs text-gray-400 flex justify-between mb-1">
+                    <label class="text-xs text-muted flex justify-between mb-1">
                         <span>Gaussian Blur (Noise reduction)</span>
                         <span id="blur-val">0px</span>
                     </label>
-                    <input type="range" id="blur-slider" min="0" max="8" step="1" value="0" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                    <input type="range" id="blur-slider" min="0" max="8" step="1" value="0" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                 </div>
             </div>
 
             <!-- Dynamic Control Panels -->
-            <div class="border-t border-gray-800 pt-4 flex-1 flex flex-col gap-4">
+            <div class="border-t border-line pt-4 flex-1 flex flex-col gap-4">
                 
                 <!-- Panel 1: Thresholding -->
                 <div id="panel-threshold" class="alg-panel flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-line">
+                        <p class="text-xs text-muted leading-relaxed">
                             Binarizes the image. If the pixel value is greater than the threshold, it becomes white (255), otherwise black (0). Use a manual cutoff, Otsu's optimal global cutoff, or an adaptive cutoff computed per pixel from its neighborhood.
                         </p>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-medium text-gray-300">Method:</span>
-                        <div class="flex bg-gray-950 p-1 rounded-lg border border-gray-800">
-                            <button id="btn-thresh-manual" onclick="setThresholdMethod('manual')" class="px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white transition-all">Manual</button>
-                            <button id="btn-thresh-otsu" onclick="setThresholdMethod('otsu')" class="px-3 py-1 rounded text-xs font-medium text-gray-400 hover:text-white transition-all">Otsu's Auto</button>
-                            <button id="btn-thresh-adaptive" onclick="setThresholdMethod('adaptive')" class="px-3 py-1 rounded text-xs font-medium text-gray-400 hover:text-white transition-all">Adaptive</button>
+                        <span class="text-sm font-medium text-fg-soft">Method:</span>
+                        <div class="flex bg-sunken p-1 rounded-lg border border-line">
+                            <button id="btn-thresh-manual" onclick="setThresholdMethod('manual')" class="px-3 py-1 rounded text-xs font-medium bg-accent text-white transition-all">Manual</button>
+                            <button id="btn-thresh-otsu" onclick="setThresholdMethod('otsu')" class="px-3 py-1 rounded text-xs font-medium text-muted hover:text-fg transition-all">Otsu's Auto</button>
+                            <button id="btn-thresh-adaptive" onclick="setThresholdMethod('adaptive')" class="px-3 py-1 rounded text-xs font-medium text-muted hover:text-fg transition-all">Adaptive</button>
                         </div>
                     </div>
 
                     <div id="manual-threshold-controls">
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Cutoff Value (Intensity)</span>
-                            <span id="thresh-val" class="font-mono text-indigo-400">128</span>
+                            <span id="thresh-val" class="font-mono text-accent-fg">128</span>
                         </label>
-                        <input type="range" id="thresh-slider" min="0" max="255" value="128" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="thresh-slider" min="0" max="255" value="128" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
-                    <div id="otsu-threshold-info" class="hidden bg-indigo-950/20 border border-indigo-900/50 p-3 rounded-lg">
-                        <span class="text-xs text-indigo-400 font-semibold block mb-1">Otsu's Inter-class Variance:</span>
-                        <p class="text-xs text-gray-300 leading-relaxed">
-                            Calculated threshold: <span id="otsu-computed-val" class="font-bold text-white">---</span>. 
+                    <div id="otsu-threshold-info" class="hidden bg-accent-soft border border-accent/30 p-3 rounded-lg">
+                        <span class="text-xs text-accent-fg font-semibold block mb-1">Otsu's Inter-class Variance:</span>
+                        <p class="text-xs text-fg-soft leading-relaxed">
+                            Calculated threshold: <span id="otsu-computed-val" class="font-bold text-fg">---</span>. 
                             Otsu's algorithm automatically separates pixels into foreground and background by minimizing weighted intra-class variance.
                         </p>
                     </div>
 
                     <div id="adaptive-threshold-controls" class="hidden flex flex-col gap-4">
-                        <div class="bg-indigo-950/20 border border-indigo-900/50 p-3 rounded-lg">
-                            <p class="text-xs text-gray-300 leading-relaxed">
+                        <div class="bg-accent-soft border border-accent/30 p-3 rounded-lg">
+                            <p class="text-xs text-fg-soft leading-relaxed">
                                 Each pixel is compared with the <strong>mean of its block &times; block neighborhood minus C</strong>, so the cutoff follows uneven lighting instead of using one global value.
                             </p>
                         </div>
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Block Size (px)</span>
-                            <span id="adaptive-block-val" class="font-mono text-indigo-400">15</span>
+                            <span id="adaptive-block-val" class="font-mono text-accent-fg">15</span>
                         </label>
-                        <input type="range" id="adaptive-block-slider" min="3" max="61" step="2" value="15" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="adaptive-block-slider" min="3" max="61" step="2" value="15" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Offset C</span>
-                            <span id="adaptive-c-val" class="font-mono text-indigo-400">5</span>
+                            <span id="adaptive-c-val" class="font-mono text-accent-fg">5</span>
                         </label>
-                        <input type="range" id="adaptive-c-slider" min="-20" max="30" value="5" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="adaptive-c-slider" min="-20" max="30" value="5" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
                     </div>
 
                     <div>
-                        <div class="text-xs text-gray-400 flex justify-between mb-1">
+                        <div class="text-xs text-muted flex justify-between mb-1">
                             <span>Intensity Histogram</span>
-                            <span class="text-[10px] text-gray-500">log scale &middot; click to set cutoff</span>
+                            <span class="text-[10px] text-subtle">log scale &middot; click to set cutoff</span>
                         </div>
-                        <canvas id="histogram-canvas" width="256" height="80" class="w-full h-20 bg-gray-950 border border-gray-800 rounded cursor-crosshair touch-none"></canvas>
+                        <canvas id="histogram-canvas" width="256" height="80" class="w-full h-20 bg-sunken border border-line rounded cursor-crosshair touch-none"></canvas>
                     </div>
                 </div>
 
                 <!-- Panel 2: Edge Detection -->
                 <div id="panel-edge" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-line">
+                        <p class="text-xs text-muted leading-relaxed">
                             Uses 3&times;3 Sobel kernels to compute the horizontal (G<sub>x</sub>) and vertical (G<sub>y</sub>) gradients. The intensity changes emphasize boundaries.
                         </p>
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Edge Sensitivity / Cutoff</span>
-                            <span id="edge-cutoff-val" class="font-mono text-indigo-400">50</span>
+                            <span id="edge-cutoff-val" class="font-mono text-accent-fg">50</span>
                         </label>
-                        <input type="range" id="edge-cutoff-slider" min="0" max="150" value="50" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="edge-cutoff-slider" min="0" max="150" value="50" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
                     <div class="flex flex-col gap-2">
-                        <span class="text-xs font-medium text-gray-400">Visualization Mode:</span>
+                        <span class="text-xs font-medium text-muted">Visualization Mode:</span>
                         <div class="grid grid-cols-2 gap-2">
-                            <button id="btn-edge-magnitude" onclick="setEdgeMode('magnitude')" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all border border-indigo-500">Gradient Magnitude</button>
-                            <button id="btn-edge-binary" onclick="setEdgeMode('binary')" class="px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700">Binary Edges</button>
+                            <button id="btn-edge-magnitude" onclick="setEdgeMode('magnitude')" class="px-3 py-2 rounded-lg text-xs font-medium bg-accent text-white transition-all border border-accent">Gradient Magnitude</button>
+                            <button id="btn-edge-binary" onclick="setEdgeMode('binary')" class="px-3 py-2 rounded-lg text-xs font-medium bg-control hover:bg-control-hover text-fg-soft transition-all border border-line-strong">Binary Edges</button>
                         </div>
                     </div>
                 </div>
 
                 <!-- Panel: Canny Edge Detection -->
                 <div id="panel-canny" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-line">
+                        <p class="text-xs text-muted leading-relaxed">
                             Gaussian smoothing &rarr; Sobel gradients &rarr; non-maximum suppression (thins edges to 1px) &rarr; double threshold &rarr; hysteresis (weak edges survive only if connected to strong ones). Thresholds are in intensity-step units.
                         </p>
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Gaussian Sigma (&sigma;)</span>
-                            <span id="canny-sigma-val" class="font-mono text-indigo-400">1.4</span>
+                            <span id="canny-sigma-val" class="font-mono text-accent-fg">1.4</span>
                         </label>
-                        <input type="range" id="canny-sigma-slider" min="0" max="40" value="14" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="canny-sigma-slider" min="0" max="40" value="14" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Low Threshold (weak edges)</span>
-                            <span id="canny-low-val" class="font-mono text-indigo-400">8</span>
+                            <span id="canny-low-val" class="font-mono text-accent-fg">8</span>
                         </label>
-                        <input type="range" id="canny-low-slider" min="1" max="120" value="8" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="canny-low-slider" min="1" max="120" value="8" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>High Threshold (strong edges)</span>
-                            <span id="canny-high-val" class="font-mono text-indigo-400">16</span>
+                            <span id="canny-high-val" class="font-mono text-accent-fg">16</span>
                         </label>
-                        <input type="range" id="canny-high-slider" min="1" max="120" value="16" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="canny-high-slider" min="1" max="120" value="16" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
                     <div class="flex flex-col gap-2">
-                        <span class="text-xs font-medium text-gray-400">Show Stage:</span>
+                        <span class="text-xs font-medium text-muted">Show Stage:</span>
                         <div class="grid grid-cols-2 gap-2">
-                            <button id="canny-stage-gradient" onclick="setCannyStage('gradient')" class="px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700">1. Gradient</button>
-                            <button id="canny-stage-nms" onclick="setCannyStage('nms')" class="px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700">2. Thinned (NMS)</button>
-                            <button id="canny-stage-hysteresis" onclick="setCannyStage('hysteresis')" class="px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700">3. Strong / Weak</button>
-                            <button id="canny-stage-final" onclick="setCannyStage('final')" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all border border-indigo-500">4. Final Edges</button>
+                            <button id="canny-stage-gradient" onclick="setCannyStage('gradient')" class="px-3 py-2 rounded-lg text-xs font-medium bg-control hover:bg-control-hover text-fg-soft transition-all border border-line-strong">1. Gradient</button>
+                            <button id="canny-stage-nms" onclick="setCannyStage('nms')" class="px-3 py-2 rounded-lg text-xs font-medium bg-control hover:bg-control-hover text-fg-soft transition-all border border-line-strong">2. Thinned (NMS)</button>
+                            <button id="canny-stage-hysteresis" onclick="setCannyStage('hysteresis')" class="px-3 py-2 rounded-lg text-xs font-medium bg-control hover:bg-control-hover text-fg-soft transition-all border border-line-strong">3. Strong / Weak</button>
+                            <button id="canny-stage-final" onclick="setCannyStage('final')" class="px-3 py-2 rounded-lg text-xs font-medium bg-accent text-white transition-all border border-accent">4. Final Edges</button>
                         </div>
                     </div>
-                    <p id="canny-status" class="text-[11px] font-mono text-gray-500">&nbsp;</p>
+                    <p id="canny-status" class="text-[11px] font-mono text-subtle">&nbsp;</p>
                 </div>
 
                 <!-- Panel 3: K-Means Clustering -->
                 <div id="panel-kmeans" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-line">
+                        <p class="text-xs text-muted leading-relaxed">
                             Clusters pixel colors mathematically in 3D color space (RGB). Features are purely statistical visual elements—no context or semantics are applied. Centroids start with k-means++ and the result updates live.
                         </p>
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Number of Clusters (K)</span>
-                            <span id="kmeans-k-val" class="font-mono text-indigo-400">3</span>
+                            <span id="kmeans-k-val" class="font-mono text-accent-fg">3</span>
                         </label>
-                        <input type="range" id="kmeans-k-slider" min="2" max="8" value="3" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="kmeans-k-slider" min="2" max="8" value="3" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Max Iterations</span>
-                            <span id="kmeans-iter-val" class="font-mono text-indigo-400">5</span>
+                            <span id="kmeans-iter-val" class="font-mono text-accent-fg">5</span>
                         </label>
-                        <input type="range" id="kmeans-iter-slider" min="1" max="15" value="5" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="kmeans-iter-slider" min="1" max="15" value="5" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
-                    <p id="kmeans-status" class="text-[11px] font-mono text-gray-500 -mt-2">&nbsp;</p>
+                    <p id="kmeans-status" class="text-[11px] font-mono text-subtle -mt-2">&nbsp;</p>
 
-                    <button onclick="rerunKMeans()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold py-2.5 rounded-lg shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2">
+                    <button onclick="rerunKMeans()" class="w-full bg-accent hover:bg-accent-hover text-white text-sm font-semibold py-2.5 rounded-lg shadow-lg shadow-accent/25 transition-all flex items-center justify-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
                         </svg>
@@ -290,83 +288,83 @@
 
                 <!-- Panel 4: Region Growing -->
                 <div id="panel-region" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-indigo-950/30 border border-indigo-900/50 p-3 rounded-lg">
-                        <span class="text-xs font-semibold text-indigo-400 flex items-center gap-1.5">
+                    <div class="bg-accent-soft border border-accent/30 p-3 rounded-lg">
+                        <span class="text-xs font-semibold text-accent-fg flex items-center gap-1.5">
                             <span class="flex h-2 w-2 relative">
-                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                                <span class="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-fg opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-accent"></span>
                             </span>
                             Setup Action Required:
                         </span>
-                        <p class="text-xs text-gray-300 mt-1 leading-relaxed">
+                        <p class="text-xs text-fg-soft mt-1 leading-relaxed">
                             Click anywhere on <strong>the source image</strong> to set the seed point.
                         </p>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 text-center text-xs">
-                        <div class="bg-gray-950 p-2 rounded border border-gray-800">
-                            <span class="text-gray-400 block">Seed Coordinate</span>
-                            <span id="region-seed-coord" class="font-mono font-bold text-indigo-400">Not selected</span>
+                        <div class="bg-sunken p-2 rounded border border-line">
+                            <span class="text-muted block">Seed Coordinate</span>
+                            <span id="region-seed-coord" class="font-mono font-bold text-accent-fg">Not selected</span>
                         </div>
-                        <div class="bg-gray-950 p-2 rounded border border-gray-800">
-                            <span class="text-gray-400 block">Seed Color</span>
-                            <span id="region-seed-color" class="font-mono font-bold text-indigo-400">---</span>
+                        <div class="bg-sunken p-2 rounded border border-line">
+                            <span class="text-muted block">Seed Color</span>
+                            <span id="region-seed-color" class="font-mono font-bold text-accent-fg">---</span>
                         </div>
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Color/Intensity Tolerance</span>
-                            <span id="region-tol-val" class="font-mono text-indigo-400">20</span>
+                            <span id="region-tol-val" class="font-mono text-accent-fg">20</span>
                         </label>
-                        <input type="range" id="region-tol-slider" min="1" max="100" value="20" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="region-tol-slider" min="1" max="100" value="20" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <input type="checkbox" id="region-diagonal" class="rounded border-gray-700 bg-gray-800 text-indigo-600 focus:ring-indigo-500">
-                        <label for="region-diagonal" class="text-xs text-gray-300">Allow 8-connectivity (diagonal expansion)</label>
+                        <input type="checkbox" id="region-diagonal" class="h-4 w-4 accent-accent cursor-pointer">
+                        <label for="region-diagonal" class="text-xs text-fg-soft">Allow 8-connectivity (diagonal expansion)</label>
                     </div>
                 </div>
 
                 <!-- Panel: Watershed -->
                 <div id="panel-watershed" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-line">
+                        <p class="text-xs text-muted leading-relaxed">
                             Treats the gradient magnitude as a landscape. Flat basins (low gradient) become markers, then the landscape is flooded from them in order of height; where floods meet is a region boundary. Noise creates many basins, so watershed tends to over-segment &mdash; try adding blur.
                         </p>
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Marker Threshold (max gradient)</span>
-                            <span id="ws-marker-val" class="font-mono text-indigo-400">6</span>
+                            <span id="ws-marker-val" class="font-mono text-accent-fg">6</span>
                         </label>
-                        <input type="range" id="ws-marker-slider" min="1" max="60" value="6" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="ws-marker-slider" min="1" max="60" value="6" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <label class="text-xs text-muted flex justify-between mb-1">
                             <span>Min Marker Area (px)</span>
-                            <span id="ws-minsize-val" class="font-mono text-indigo-400">30</span>
+                            <span id="ws-minsize-val" class="font-mono text-accent-fg">30</span>
                         </label>
-                        <input type="range" id="ws-minsize-slider" min="1" max="400" value="30" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="ws-minsize-slider" min="1" max="400" value="30" class="w-full accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
                     </div>
 
                     <div class="flex flex-col gap-2">
-                        <span class="text-xs font-medium text-gray-400">Display:</span>
+                        <span class="text-xs font-medium text-muted">Display:</span>
                         <div class="grid grid-cols-3 gap-2">
-                            <button id="ws-mode-colors" onclick="setWatershedMode('colors')" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all border border-indigo-500">Regions</button>
-                            <button id="ws-mode-mean" onclick="setWatershedMode('mean')" class="px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700">Mean Color</button>
-                            <button id="ws-mode-boundaries" onclick="setWatershedMode('boundaries')" class="px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700">Boundaries</button>
+                            <button id="ws-mode-colors" onclick="setWatershedMode('colors')" class="px-3 py-2 rounded-lg text-xs font-medium bg-accent text-white transition-all border border-accent">Regions</button>
+                            <button id="ws-mode-mean" onclick="setWatershedMode('mean')" class="px-3 py-2 rounded-lg text-xs font-medium bg-control hover:bg-control-hover text-fg-soft transition-all border border-line-strong">Mean Color</button>
+                            <button id="ws-mode-boundaries" onclick="setWatershedMode('boundaries')" class="px-3 py-2 rounded-lg text-xs font-medium bg-control hover:bg-control-hover text-fg-soft transition-all border border-line-strong">Boundaries</button>
                         </div>
                     </div>
-                    <p id="ws-status" class="text-[11px] font-mono text-gray-500">&nbsp;</p>
+                    <p id="ws-status" class="text-[11px] font-mono text-subtle">&nbsp;</p>
                 </div>
 
             </div>
 
             <!-- Theory Box -->
-            <div class="border-t border-gray-800 pt-4 text-xs text-gray-400">
-                <span class="font-bold text-gray-200 block mb-1">Why Handcrafted Algorithms Fall Short</span>
+            <div class="border-t border-line pt-4 text-xs text-muted">
+                <span class="font-bold text-fg block mb-1">Why Handcrafted Algorithms Fall Short</span>
                 <p class="leading-relaxed">
                     These operations treat pixels as isolated coordinates or raw arrays. They lack context: a thresholding filter splits a shadow from a cat based solely on illumination, never understanding that both belong to a single "cat" object.
                 </p>
@@ -380,16 +378,16 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 items-stretch">
                 
                 <!-- Input Canvas -->
-                <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col min-h-[300px]">
+                <div class="bg-panel border border-line rounded-xl p-4 flex flex-col min-h-[300px]">
                     <div class="flex items-center justify-between mb-3">
                         <div class="flex items-center gap-2">
                             <span class="flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
                             <h2 class="text-sm font-semibold">Source Image</h2>
                         </div>
-                        <span class="text-xs text-gray-400 font-mono" id="img-dimensions">&mdash;</span>
+                        <span class="text-xs text-muted font-mono" id="img-dimensions">&mdash;</span>
                     </div>
 
-                    <div class="flex-1 rounded-lg overflow-hidden border border-gray-800 canvas-container flex items-center justify-center min-h-0 relative">
+                    <div class="flex-1 rounded-lg overflow-hidden border border-line canvas-container flex items-center justify-center min-h-0 relative">
                         <canvas id="canvas-input" class="max-w-full max-h-[50vh] object-contain cursor-crosshair shadow-lg"></canvas>
                         <!-- Floating selection overlay for region growing -->
                         <div id="seed-marker" class="absolute hidden w-4 h-4 -ml-2 -mt-2 border-2 border-red-500 rounded-full pointer-events-none flex items-center justify-center">
@@ -399,13 +397,13 @@
                 </div>
 
                 <!-- Output Canvas -->
-                <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col min-h-[300px]">
+                <div class="bg-panel border border-line rounded-xl p-4 flex flex-col min-h-[300px]">
                     <div class="flex items-center justify-between mb-3">
                         <div class="flex items-center gap-2">
-                            <span class="flex h-2.5 w-2.5 rounded-full bg-indigo-500"></span>
+                            <span class="flex h-2.5 w-2.5 rounded-full bg-accent"></span>
                             <h2 class="text-sm font-semibold">Processed Segmentation Output</h2>
                         </div>
-                        <button onclick="downloadOutput()" class="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+                        <button onclick="downloadOutput()" class="text-xs text-accent-fg hover:text-accent-hover flex items-center gap-1">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                             </svg>
@@ -413,42 +411,42 @@
                         </button>
                     </div>
 
-                    <div class="flex items-center gap-3 mb-3 text-xs text-gray-400">
+                    <div class="flex items-center gap-3 mb-3 text-xs text-muted">
                         <label for="overlay-slider" class="whitespace-nowrap">Output Opacity</label>
-                        <input type="range" id="overlay-slider" min="0" max="100" value="100" class="flex-1 accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
-                        <span id="overlay-val" class="font-mono text-indigo-400 w-10 text-right">100%</span>
+                        <input type="range" id="overlay-slider" min="0" max="100" value="100" class="flex-1 accent-accent bg-control rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <span id="overlay-val" class="font-mono text-accent-fg w-10 text-right">100%</span>
                     </div>
 
-                    <div class="flex-1 rounded-lg overflow-hidden border border-gray-800 canvas-container flex items-center justify-center min-h-0">
+                    <div class="flex-1 rounded-lg overflow-hidden border border-line canvas-container flex items-center justify-center min-h-0">
                         <canvas id="canvas-output" class="max-w-full max-h-[50vh] object-contain shadow-lg"></canvas>
                     </div>
                 </div>
             </div>
 
             <!-- Conceptual Comparison Footer (Semantic Gap Analysis) -->
-            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-lg">
+            <div class="bg-panel border border-line rounded-xl p-5 shadow-lg">
                 <div class="flex items-center gap-2 mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-accent-fg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                     </svg>
-                    <h3 class="text-sm font-semibold text-gray-200">The Semantic Gap Breakdown</h3>
+                    <h3 class="text-sm font-semibold text-fg">The Semantic Gap Breakdown</h3>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800/80">
-                        <h4 class="font-bold text-gray-300 mb-1">1. Classical Limitations</h4>
-                        <p class="text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-line/80">
+                        <h4 class="font-bold text-fg-soft mb-1">1. Classical Limitations</h4>
+                        <p class="text-muted leading-relaxed">
                             Relies entirely on contrast differentials, edge discontinuities, or mathematical distance in uniform channels. Noise, lighting, and texture disrupt boundaries.
                         </p>
                     </div>
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800/80">
-                        <h4 class="font-bold text-gray-300 mb-1">2. Deep Learning Solution</h4>
-                        <p class="text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-line/80">
+                        <h4 class="font-bold text-fg-soft mb-1">2. Deep Learning Solution</h4>
+                        <p class="text-muted leading-relaxed">
                             Deep networks (like FCN, U-Net, or Segment Anything) project pixels into higher-dimensional manifolds where spatial layers capture semantic "meanings" independent of illumination or local noise.
                         </p>
                     </div>
-                    <div class="bg-gray-950 p-3 rounded-lg border border-indigo-900/40 bg-indigo-950/10">
-                        <h4 class="font-bold text-indigo-300 mb-1">3. Experiment Idea</h4>
-                        <p class="text-gray-400 leading-relaxed">
+                    <div class="bg-sunken p-3 rounded-lg border border-accent/30 bg-accent-soft">
+                        <h4 class="font-bold text-accent-fg mb-1">3. Experiment Idea</h4>
+                        <p class="text-muted leading-relaxed">
                             Load the continuous gradient preset. Try <strong>Thresholding</strong> or <strong>Edge Detection</strong>. Notice how a single soft transition completely breaks simple, deterministic mathematical barriers!
                         </p>
                     </div>
@@ -534,10 +532,10 @@
         const wsStatus = document.getElementById('ws-status');
 
         // Shared button styles for option groups
-        const OPTION_ACTIVE = "px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all border border-indigo-500";
-        const OPTION_INACTIVE = "px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700";
-        const METHOD_ACTIVE = "px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white transition-all";
-        const METHOD_INACTIVE = "px-3 py-1 rounded text-xs font-medium text-gray-400 hover:text-white transition-all";
+        const OPTION_ACTIVE = "px-3 py-2 rounded-lg text-xs font-medium bg-accent text-white transition-all border border-accent";
+        const OPTION_INACTIVE = "px-3 py-2 rounded-lg text-xs font-medium bg-control hover:bg-control-hover text-fg-soft transition-all border border-line-strong";
+        const METHOD_ACTIVE = "px-3 py-1 rounded text-xs font-medium bg-accent text-white transition-all";
+        const METHOD_INACTIVE = "px-3 py-1 rounded text-xs font-medium text-muted hover:text-fg transition-all";
 
         // Highlight the active button of a group whose ids are `${prefix}${value}`
         function setButtonGroup(prefix, values, active, activeClass, inactiveClass) {
@@ -720,10 +718,10 @@
 
             // Toggle Tab UI
             document.querySelectorAll('.alg-tab').forEach(btn => {
-                btn.className = "alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all";
+                btn.className = "alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-line text-muted hover:border-line-strong hover:text-fg text-left flex flex-col transition-all";
             });
             const activeTab = document.getElementById(`tab-${alg}`);
-            activeTab.className = "alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border text-left flex flex-col transition-all bg-indigo-950/40 border-indigo-500 text-indigo-200";
+            activeTab.className = "alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border text-left flex flex-col transition-all bg-accent-soft border-accent text-accent-fg";
 
             // Toggle Control Panels UI
             document.querySelectorAll('.alg-panel').forEach(p => p.classList.add('hidden'));
@@ -737,12 +735,34 @@
             processImage();
         }
 
+        // Light / dark theme (the initial theme is applied by the script in <head>)
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
+            processImage(); // Redraw canvas-based UI (histogram) in the new colors
+        }
+
+        // Follow the OS theme while the user hasn't picked one explicitly
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+            let saved = null;
+            try { saved = localStorage.getItem('theme'); } catch (err) {}
+            if (saved) return;
+            document.documentElement.classList.toggle('dark', e.matches);
+            processImage();
+        });
+
+        // Read a theme token (e.g. 'accent-fg') as a CSS color string for canvas drawing
+        function themeColor(name) {
+            const rgb = getComputedStyle(document.documentElement).getPropertyValue(`--c-${name}`).trim();
+            return `rgb(${rgb.split(/\s+/).join(',')})`;
+        }
+
         function toggleGrayscale() {
             isGrayscaleForced = !isGrayscaleForced;
             forceGrayscaleBtn.innerText = `Force Grayscale: ${isGrayscaleForced ? 'ON' : 'OFF'}`;
             forceGrayscaleBtn.className = isGrayscaleForced
-                ? 'text-xs bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 px-2.5 py-1 rounded transition-all text-white font-medium'
-                : 'text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded transition-all text-indigo-300';
+                ? 'text-xs bg-accent hover:bg-accent-hover border border-accent px-2.5 py-1 rounded transition-all text-white font-medium'
+                : 'text-xs bg-control hover:bg-control-hover border border-line-strong px-2.5 py-1 rounded transition-all text-accent-fg';
             processImage();
         }
 
@@ -1133,6 +1153,10 @@
             const h = histogramCanvas.height;
             ctxHistogram.clearRect(0, 0, w, h);
 
+            const colorAbove = themeColor('accent-fg'); // becomes white
+            const colorBelow = themeColor('subtle');    // becomes black
+            const colorNeutral = themeColor('muted');   // adaptive mode: no global cutoff
+
             let max = 0;
             for (let i = 0; i < 256; i++) max = Math.max(max, histogram[i]);
             const logMax = Math.log1p(max) || 1;
@@ -1140,13 +1164,12 @@
             for (let i = 0; i < 256; i++) {
                 if (!histogram[i]) continue;
                 const barH = Math.max(1, (Math.log1p(histogram[i]) / logMax) * (h - 2));
-                // light = becomes white, gray = becomes black (neutral when the cutoff is per-pixel)
-                ctxHistogram.fillStyle = cutoff === null ? '#6b7280' : (i > cutoff ? '#a5b4fc' : '#4b5563');
+                ctxHistogram.fillStyle = cutoff === null ? colorNeutral : (i > cutoff ? colorAbove : colorBelow);
                 ctxHistogram.fillRect(i, h - barH, 1, barH);
             }
 
             if (cutoff !== null) {
-                ctxHistogram.fillStyle = '#f87171';
+                ctxHistogram.fillStyle = '#ef4444';
                 ctxHistogram.fillRect(cutoff, 0, 1, h);
             }
         }

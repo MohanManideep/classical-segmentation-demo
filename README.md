@@ -21,6 +21,7 @@ An interactive, browser-based playground for exploring **classical (pre-deep-lea
 - **Side-by-side view** of the source and the segmented output
 - **Output opacity slider** to blend the segmentation over the source image
 - **Mouse and touch** support for picking region-growing seeds
+- **Light and dark themes** with a toggle in the header (follows your system setting until you pick one; the choice is remembered)
 - **Export** the result as a PNG
 - **"Semantic Gap" panel** explaining why handcrafted methods fall short and how deep learning addresses it
 
@@ -65,7 +66,7 @@ No install step is needed to use the app: the stylesheet is prebuilt in `css/tai
 
 ## Development
 
-Styling uses [Tailwind CSS](https://tailwindcss.com/) v3, compiled ahead of time so the app works offline. If you add or change Tailwind classes in `index.html` (including class strings in its JavaScript), rebuild the stylesheet:
+Styling uses [Tailwind CSS](https://tailwindcss.com/) v3, compiled ahead of time so the app works offline. Theme colors are CSS variables in `css/input.css` (light values under `:root`, dark values under `.dark`), exposed to Tailwind as semantic colors such as `bg-panel`, `text-muted` and `bg-accent` in `tailwind.config.js`. If you add or change Tailwind classes in `index.html` (including class strings in its JavaScript), rebuild the stylesheet:
 
 ```bash
 npm install

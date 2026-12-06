@@ -1,3 +1,78 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Theme tokens (RGB channels so Tailwind opacity modifiers like bg-panel/80 work).
+ * Light is the default; the `dark` class on <html> switches to the dark palette.
+ */
+@layer base {
+  :root {
+    color-scheme: light;
+    --c-page: 248 250 252;          /* slate-50 */
+    --c-panel: 255 255 255;
+    --c-sunken: 241 245 249;        /* slate-100 */
+    --c-control: 226 232 240;       /* slate-200 */
+    --c-control-hover: 203 213 225; /* slate-300 */
+    --c-line: 226 232 240;
+    --c-line-strong: 203 213 225;
+    --c-fg: 15 23 42;               /* slate-900 */
+    --c-fg-soft: 51 65 85;          /* slate-700 */
+    --c-muted: 71 85 105;           /* slate-600 */
+    --c-subtle: 100 116 139;        /* slate-500 */
+    --c-accent: 15 118 110;         /* teal-700 */
+    --c-accent-hover: 17 94 89;     /* teal-800 */
+    --c-accent-fg: 15 118 110;      /* teal-700 */
+    --c-accent-soft: 240 253 250;   /* teal-50 */
+    --c-dot: 203 213 225;
+    --c-scroll-thumb: 203 213 225;
+    --c-scroll-thumb-hover: 148 163 184;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --c-page: 15 23 42;             /* slate-900 */
+    --c-panel: 30 41 59;            /* slate-800 */
+    --c-sunken: 15 23 42;
+    --c-control: 51 65 85;          /* slate-700 */
+    --c-control-hover: 71 85 105;   /* slate-600 */
+    --c-line: 51 65 85;
+    --c-line-strong: 71 85 105;
+    --c-fg: 226 232 240;            /* slate-200 */
+    --c-fg-soft: 203 213 225;       /* slate-300 */
+    --c-muted: 148 163 184;         /* slate-400 */
+    --c-subtle: 128 145 168;
+    --c-accent: 13 148 136;         /* teal-600 */
+    --c-accent-hover: 20 184 166;   /* teal-500 */
+    --c-accent-fg: 45 212 191;      /* teal-400 */
+    --c-accent-soft: 4 47 46;       /* teal-950 */
+    --c-dot: 51 65 85;
+    --c-scroll-thumb: 71 85 105;
+    --c-scroll-thumb-hover: 100 116 139;
+  }
+
+  /* Thin themed scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--c-sunken));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-scroll-thumb));
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--c-scroll-thumb-hover));
+  }
+}
+
+@layer components {
+  /* Dotted grid behind the canvases */
+  .canvas-container {
+    position: relative;
+    background-image: radial-gradient(rgb(var(--c-dot)) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+}
