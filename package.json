@@ -1,0 +1,16 @@
+{
+  "name": "classical-segmentation-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive playground for classical (pre-deep-learning) image segmentation algorithms",
+  "scripts": {
+    "build:css": "tailwindcss -i ./css/input.css -o ./css/tailwind.css --minify",
+    "watch:css": "tailwindcss -i ./css/input.css -o ./css/tailwind.css --watch",
+    "copy:fonts": "node -e \"const fs=require('fs');fs.mkdirSync('fonts',{recursive:true});for (const [p,f] of [['geist','geist-latin-wght-normal.woff2'],['geist-mono','geist-mono-latin-wght-normal.woff2']]) fs.copyFileSync('node_modules/@fontsource-variable/'+p+'/files/'+f,'fonts/'+f);fs.copyFileSync('node_modules/@fontsource-variable/geist/LICENSE','fonts/OFL-Geist.txt')\""
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "tailwindcss": "3.4.19"
+  }
+}

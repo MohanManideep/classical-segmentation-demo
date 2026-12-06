@@ -4,337 +4,460 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Classical Image Segmentation Playground</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        /* Custom scrollbar for clean UI */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #1f2937;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #4b5563;
-            border-radius: 3px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #6b7280;
-        }
-        /* Custom styling for canvas workspace */
-        .canvas-container {
-            position: relative;
-            background-image: radial-gradient(#374151 1px, transparent 1px);
-            background-size: 16px 16px;
-        }
-    </style>
+    <!-- Tailwind CSS (prebuilt locally so the app works offline; rebuild with `npm run build:css`) -->
+    <link rel="stylesheet" href="css/tailwind.css">
+    <script>
+        // Apply the saved theme (or the system preference) before first paint to avoid a flash
+        (function () {
+            let theme = null;
+            try { theme = localStorage.getItem('theme'); } catch (e) {}
+            if (!theme) theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+        })();
+    </script>
 </head>
-<body class="bg-gray-950 text-gray-100 min-h-screen font-sans flex flex-col">
+<body class="min-h-screen font-sans text-fg flex flex-col">
 
     <!-- Header -->
-    <header class="border-b border-gray-800 bg-gray-900/80 backdrop-blur px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-50">
-        <div class="flex items-center gap-3">
-            <div class="p-2 bg-indigo-600 rounded-lg text-white">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
-                </svg>
+    <header class="relative z-50 border-b border-line/70 bg-page/70 backdrop-blur-xl md:sticky md:top-0">
+        <div class="flex flex-col gap-3 px-5 py-3.5 md:flex-row md:items-center md:justify-between lg:px-6">
+            <div class="flex items-center gap-3">
+                <div class="gradient-accent grid h-10 w-10 place-items-center rounded-xl text-on-accent shadow-lg shadow-accent/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-[17px] font-semibold tracking-tight text-fg">Classical Segmentation Playground</h1>
+                        <span class="hidden rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent-fg sm:inline">Pre-deep-learning CV</span>
+                    </div>
+                    <p class="text-xs text-subtle">Interact with handcrafted computer vision algorithms, right in your browser</p>
+                </div>
             </div>
-            <div>
-                <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r bg-clip-text text-transparent from-white via-gray-100 to-indigo-400">Classical Segmentation Playground</h1>
-                <p class="text-xs text-gray-400">Interact with pre-deep-learning handcrafted computer vision algorithms</p>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- File Upload -->
+                <label class="btn btn-secondary cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-accent-fg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    Upload Image
+                    <input type="file" id="imageLoader" accept="image/*" class="hidden">
+                </label>
+
+                <!-- Presets -->
+                <select id="presetSelector" class="select" aria-label="Preset image">
+                    <option value="geometric">Preset: Geometric Shapes</option>
+                    <option value="coins">Preset: Coins (Noisy Overlap)</option>
+                    <option value="gradient">Preset: Continuous Gradient</option>
+                    <option value="custom" disabled hidden>Custom Upload</option>
+                </select>
+
+                <!-- Light / dark theme toggle -->
+                <button id="theme-toggle" onclick="toggleTheme()" class="btn btn-secondary btn-icon" title="Toggle light / dark theme" aria-label="Toggle light / dark theme">
+                    <!-- Moon (shown in light mode) -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px] dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                    <!-- Sun (shown in dark mode) -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="hidden h-[18px] w-[18px] dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                </button>
             </div>
-        </div>
-
-        <div class="flex items-center flex-wrap gap-3">
-            <!-- File Upload -->
-            <label class="cursor-pointer flex items-center gap-2 bg-gray-800 hover:bg-gray-700 text-sm font-medium px-4 py-2 rounded-lg border border-gray-700 transition-all">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                </svg>
-                Upload Image
-                <input type="file" id="imageLoader" accept="image/*" class="hidden">
-            </label>
-
-            <!-- Presets -->
-            <select id="presetSelector" class="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-200">
-                <option value="geometric">Preset: Geometric Shapes (High Contrast)</option>
-                <option value="coins">Preset: Simulating Coins (Noisy Overlap)</option>
-                <option value="gradient">Preset: Continuous Gradient</option>
-            </select>
         </div>
     </header>
 
     <!-- Main Workspace -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 overflow-hidden">
-        
+    <main class="grid flex-1 grid-cols-1 gap-5 p-5 lg:grid-cols-12 lg:p-6">
+
         <!-- Left: Algorithm Sidebar & Controls -->
-        <section class="lg:col-span-4 bg-gray-900 border border-gray-800 rounded-xl p-5 flex flex-col gap-6 overflow-y-auto max-h-[calc(100vh-140px)] shadow-xl">
-            
+        <section class="card flex flex-col gap-6 p-5 lg:col-span-4 lg:sticky lg:top-[92px] lg:max-h-[calc(100vh-116px)] lg:self-start lg:overflow-y-auto">
+
             <!-- Algorithm Tabs -->
             <div>
-                <span class="text-xs font-semibold tracking-wider text-indigo-400 uppercase">Select Algorithm</span>
-                <div class="grid grid-cols-2 gap-2 mt-2">
-                    <button id="tab-threshold" onclick="switchAlgorithm('threshold')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border text-left flex flex-col transition-all bg-indigo-950/40 border-indigo-500 text-indigo-200">
-                        <span class="font-semibold">Thresholding</span>
-                        <span class="text-[10px] text-indigo-400">Intensity-based</span>
+                <span class="section-label">Algorithm</span>
+                <div class="mt-2.5 grid grid-cols-2 gap-2">
+                    <button id="tab-threshold" onclick="switchAlgorithm('threshold')" class="alg-tab tab is-active">
+                        <span class="tab-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor" stroke="none"/></svg>
+                        </span>
+                        <span><span class="tab-title">Thresholding</span><span class="tab-sub">Global &amp; adaptive</span></span>
                     </button>
-                    <button id="tab-edge" onclick="switchAlgorithm('edge')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
-                        <span class="font-semibold">Edge Detection</span>
-                        <span class="text-[10px]">Sobel Operator</span>
+                    <button id="tab-edge" onclick="switchAlgorithm('edge')" class="alg-tab tab">
+                        <span class="tab-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2"/><path d="M9 15l3-6 3 6"/></svg>
+                        </span>
+                        <span><span class="tab-title">Edge Detection</span><span class="tab-sub">Sobel operator</span></span>
                     </button>
-                    <button id="tab-kmeans" onclick="switchAlgorithm('kmeans')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
-                        <span class="font-semibold">K-Means</span>
-                        <span class="text-[10px]">Color Clustering</span>
+                    <button id="tab-canny" onclick="switchAlgorithm('canny')" class="alg-tab tab">
+                        <span class="tab-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17c2.5-5 5-8 8-8s3.5 5 6 5 3-2 4-3"/><circle cx="11" cy="9" r="1.2" fill="currentColor"/></svg>
+                        </span>
+                        <span><span class="tab-title">Canny Edges</span><span class="tab-sub">Multi-stage detector</span></span>
                     </button>
-                    <button id="tab-region" onclick="switchAlgorithm('region')" class="alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all">
-                        <span class="font-semibold">Region Growing</span>
-                        <span class="text-[10px]">Seed & Similarity</span>
+                    <button id="tab-kmeans" onclick="switchAlgorithm('kmeans')" class="alg-tab tab">
+                        <span class="tab-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="17" r="3"/></svg>
+                        </span>
+                        <span><span class="tab-title">K-Means</span><span class="tab-sub">Color clustering</span></span>
+                    </button>
+                    <button id="tab-region" onclick="switchAlgorithm('region')" class="alg-tab tab">
+                        <span class="tab-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="6" stroke-dasharray="2.5 2.5"/><circle cx="12" cy="12" r="9.5"/></svg>
+                        </span>
+                        <span><span class="tab-title">Region Growing</span><span class="tab-sub">Seed &amp; similarity</span></span>
+                    </button>
+                    <button id="tab-watershed" onclick="switchAlgorithm('watershed')" class="alg-tab tab">
+                        <span class="tab-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg>
+                        </span>
+                        <span><span class="tab-title">Watershed</span><span class="tab-sub">Topographic flooding</span></span>
                     </button>
                 </div>
             </div>
 
             <!-- Preprocessing Tools -->
-            <div class="border-t border-gray-800 pt-4">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-semibold tracking-wider text-gray-400 uppercase">Preprocessing</span>
-                    <button id="btn-grayscale" onclick="toggleGrayscale()" class="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded transition-all text-indigo-300">
-                        Force Grayscale: OFF
-                    </button>
+            <div class="border-t border-line pt-5">
+                <div class="mb-3 flex items-center justify-between">
+                    <span class="section-label">Preprocessing</span>
+                    <button id="btn-grayscale" onclick="toggleGrayscale()" class="chip">Grayscale: Off</button>
                 </div>
                 <div>
-                    <label class="text-xs text-gray-400 flex justify-between mb-1">
-                        <span>Gaussian Blur (Noise reduction)</span>
-                        <span id="blur-val">0px</span>
+                    <label for="blur-slider" class="field-label">
+                        <span>Gaussian Blur <span class="font-normal text-subtle">&middot; noise reduction</span></span>
+                        <span id="blur-val" class="value-pill">0px</span>
                     </label>
-                    <input type="range" id="blur-slider" min="0" max="8" step="1" value="0" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                    <input type="range" id="blur-slider" min="0" max="8" step="1" value="0" class="slider">
                 </div>
             </div>
 
             <!-- Dynamic Control Panels -->
-            <div class="border-t border-gray-800 pt-4 flex-1 flex flex-col gap-4">
-                
-                <!-- Panel 1: Thresholding -->
-                <div id="panel-threshold" class="alg-panel flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
-                            Binarizes the image. If the pixel value is greater than the threshold, it becomes white ($255$), otherwise black ($0$). Use the manual slider or calculate the mathematically optimal Otsu's threshold.
-                        </p>
-                    </div>
+            <div class="flex flex-1 flex-col gap-5 border-t border-line pt-5">
 
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-medium text-gray-300">Method:</span>
-                        <div class="flex bg-gray-950 p-1 rounded-lg border border-gray-800">
-                            <button id="btn-thresh-manual" onclick="setThresholdMethod('manual')" class="px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white transition-all">Manual</button>
-                            <button id="btn-thresh-otsu" onclick="setThresholdMethod('otsu')" class="px-3 py-1 rounded text-xs font-medium text-gray-400 hover:text-white transition-all">Otsu's Auto</button>
+                <!-- Panel: Thresholding -->
+                <div id="panel-threshold" class="alg-panel flex flex-col gap-5">
+                    <p class="note">
+                        Binarizes the image. If the pixel value is greater than the threshold, it becomes white (255), otherwise black (0). Use a manual cutoff, Otsu's optimal global cutoff, or an adaptive cutoff computed per pixel from its neighborhood.
+                    </p>
+
+                    <div>
+                        <span class="section-label">Method</span>
+                        <div class="seg mt-2 flex">
+                            <button id="btn-thresh-manual" onclick="setThresholdMethod('manual')" class="seg-item is-active">Manual</button>
+                            <button id="btn-thresh-otsu" onclick="setThresholdMethod('otsu')" class="seg-item">Otsu's Auto</button>
+                            <button id="btn-thresh-adaptive" onclick="setThresholdMethod('adaptive')" class="seg-item">Adaptive</button>
                         </div>
                     </div>
 
                     <div id="manual-threshold-controls">
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
-                            <span>Cutoff Value (Intensity)</span>
-                            <span id="thresh-val" class="font-mono text-indigo-400">128</span>
+                        <label for="thresh-slider" class="field-label">
+                            <span>Cutoff Value <span class="font-normal text-subtle">&middot; intensity</span></span>
+                            <span id="thresh-val" class="value-pill">128</span>
                         </label>
-                        <input type="range" id="thresh-slider" min="0" max="255" value="128" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="thresh-slider" min="0" max="255" value="128" class="slider">
                     </div>
 
-                    <div id="otsu-threshold-info" class="hidden bg-indigo-950/20 border border-indigo-900/50 p-3 rounded-lg">
-                        <span class="text-xs text-indigo-400 font-semibold block mb-1">Otsu's Inter-class Variance:</span>
-                        <p class="text-xs text-gray-300 leading-relaxed">
-                            Calculated threshold: <span id="otsu-computed-val" class="font-bold text-white">---</span>. 
-                            Otsu's algorithm automatically separates pixels into foreground and background by minimizing weighted intra-class variance.
-                        </p>
+                    <div id="otsu-threshold-info" class="note-accent hidden">
+                        <div class="mb-1 flex items-center justify-between">
+                            <span class="font-semibold text-fg">Otsu's threshold</span>
+                            <span id="otsu-computed-val" class="value-pill">---</span>
+                        </div>
+                        Otsu's algorithm automatically separates pixels into foreground and background by minimizing weighted intra-class variance.
                     </div>
-                </div>
 
-                <!-- Panel 2: Edge Detection -->
-                <div id="panel-edge" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
-                            Uses $3\times3$ Sobel Kernels to compute the horizontal ($G_x$) and vertical ($G_y$) gradients. The intensity changes emphasize boundaries.
+                    <div id="adaptive-threshold-controls" class="hidden flex flex-col gap-5">
+                        <p class="note-accent">
+                            Each pixel is compared with the <strong class="font-semibold text-fg">mean of its block &times; block neighborhood minus C</strong>, so the cutoff follows uneven lighting instead of using one global value.
                         </p>
+                        <div>
+                            <label for="adaptive-block-slider" class="field-label">
+                                <span>Block Size <span class="font-normal text-subtle">&middot; px</span></span>
+                                <span id="adaptive-block-val" class="value-pill">15</span>
+                            </label>
+                            <input type="range" id="adaptive-block-slider" min="3" max="61" step="2" value="15" class="slider">
+                        </div>
+                        <div>
+                            <label for="adaptive-c-slider" class="field-label">
+                                <span>Offset C</span>
+                                <span id="adaptive-c-val" class="value-pill">5</span>
+                            </label>
+                            <input type="range" id="adaptive-c-slider" min="-20" max="30" value="5" class="slider">
+                        </div>
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
-                            <span>Edge Sensitivity / Cutoff</span>
-                            <span id="edge-cutoff-val" class="font-mono text-indigo-400">50</span>
+                        <div class="field-label">
+                            <span>Intensity Histogram</span>
+                            <span class="text-[11px] font-normal text-subtle">log scale &middot; click to set cutoff</span>
+                        </div>
+                        <canvas id="histogram-canvas" width="256" height="80" class="h-20 w-full cursor-crosshair touch-none rounded-lg bg-sunken ring-1 ring-inset ring-line"></canvas>
+                    </div>
+                </div>
+
+                <!-- Panel: Edge Detection -->
+                <div id="panel-edge" class="alg-panel hidden flex flex-col gap-5">
+                    <p class="note">
+                        Uses 3&times;3 Sobel kernels to compute the horizontal (G<sub>x</sub>) and vertical (G<sub>y</sub>) gradients. The intensity changes emphasize boundaries.
+                    </p>
+
+                    <div>
+                        <label for="edge-cutoff-slider" class="field-label">
+                            <span>Edge Sensitivity <span class="font-normal text-subtle">&middot; cutoff</span></span>
+                            <span id="edge-cutoff-val" class="value-pill">50</span>
                         </label>
-                        <input type="range" id="edge-cutoff-slider" min="0" max="150" value="50" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="edge-cutoff-slider" min="0" max="150" value="50" class="slider">
                     </div>
 
-                    <div class="flex flex-col gap-2">
-                        <span class="text-xs font-medium text-gray-400">Visualization Mode:</span>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button id="btn-edge-magnitude" onclick="setEdgeMode('magnitude')" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all border border-indigo-500">Gradient Magnitude</button>
-                            <button id="btn-edge-binary" onclick="setEdgeMode('binary')" class="px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700">Binary Edges</button>
+                    <div>
+                        <span class="section-label">Visualization</span>
+                        <div class="seg mt-2 flex">
+                            <button id="btn-edge-magnitude" onclick="setEdgeMode('magnitude')" class="seg-item is-active">Gradient Magnitude</button>
+                            <button id="btn-edge-binary" onclick="setEdgeMode('binary')" class="seg-item">Binary Edges</button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Panel 3: K-Means Clustering -->
-                <div id="panel-kmeans" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800">
-                        <p class="text-xs text-gray-400 leading-relaxed">
-                            Clusters pixel colors mathematically in 3D color space (RGB). Features are purely statistical visual elements—no context or semantics are applied.
-                        </p>
-                    </div>
+                <!-- Panel: Canny Edge Detection -->
+                <div id="panel-canny" class="alg-panel hidden flex flex-col gap-5">
+                    <p class="note">
+                        Gaussian smoothing &rarr; Sobel gradients &rarr; non-maximum suppression (thins edges to 1px) &rarr; double threshold &rarr; hysteresis (weak edges survive only if connected to strong ones). Thresholds are in intensity-step units.
+                    </p>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
-                            <span>Number of Clusters ($K$)</span>
-                            <span id="kmeans-k-val" class="font-mono text-indigo-400">3</span>
+                        <label for="canny-sigma-slider" class="field-label">
+                            <span>Gaussian Sigma (&sigma;)</span>
+                            <span id="canny-sigma-val" class="value-pill">1.4</span>
                         </label>
-                        <input type="range" id="kmeans-k-slider" min="2" max="8" value="3" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="canny-sigma-slider" min="0" max="40" value="14" class="slider">
+                    </div>
+                    <div>
+                        <label for="canny-low-slider" class="field-label">
+                            <span>Low Threshold <span class="font-normal text-subtle">&middot; weak edges</span></span>
+                            <span id="canny-low-val" class="value-pill">8</span>
+                        </label>
+                        <input type="range" id="canny-low-slider" min="1" max="120" value="8" class="slider">
+                    </div>
+                    <div>
+                        <label for="canny-high-slider" class="field-label">
+                            <span>High Threshold <span class="font-normal text-subtle">&middot; strong edges</span></span>
+                            <span id="canny-high-val" class="value-pill">16</span>
+                        </label>
+                        <input type="range" id="canny-high-slider" min="1" max="120" value="16" class="slider">
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
+                        <span class="section-label">Show Stage</span>
+                        <div class="seg mt-2 grid grid-cols-2">
+                            <button id="canny-stage-gradient" onclick="setCannyStage('gradient')" class="seg-item">1 &middot; Gradient</button>
+                            <button id="canny-stage-nms" onclick="setCannyStage('nms')" class="seg-item">2 &middot; Thinned (NMS)</button>
+                            <button id="canny-stage-hysteresis" onclick="setCannyStage('hysteresis')" class="seg-item">3 &middot; Strong / Weak</button>
+                            <button id="canny-stage-final" onclick="setCannyStage('final')" class="seg-item is-active">4 &middot; Final Edges</button>
+                        </div>
+                    </div>
+                    <p id="canny-status" class="status-line">&nbsp;</p>
+                </div>
+
+                <!-- Panel: K-Means Clustering -->
+                <div id="panel-kmeans" class="alg-panel hidden flex flex-col gap-5">
+                    <p class="note">
+                        Clusters pixel colors mathematically in 3D color space (RGB). Features are purely statistical visual elements&mdash;no context or semantics are applied. Centroids start with k-means++ and the result updates live.
+                    </p>
+
+                    <div>
+                        <label for="kmeans-k-slider" class="field-label">
+                            <span>Number of Clusters (K)</span>
+                            <span id="kmeans-k-val" class="value-pill">3</span>
+                        </label>
+                        <input type="range" id="kmeans-k-slider" min="2" max="8" value="3" class="slider">
+                    </div>
+                    <div>
+                        <label for="kmeans-iter-slider" class="field-label">
                             <span>Max Iterations</span>
-                            <span id="kmeans-iter-val" class="font-mono text-indigo-400">5</span>
+                            <span id="kmeans-iter-val" class="value-pill">5</span>
                         </label>
-                        <input type="range" id="kmeans-iter-slider" min="1" max="15" value="5" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="kmeans-iter-slider" min="1" max="15" value="5" class="slider">
                     </div>
 
-                    <button onclick="runKMeans()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold py-2.5 rounded-lg shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2">
+                    <p id="kmeans-status" class="status-line -mt-1">&nbsp;</p>
+
+                    <button onclick="rerunKMeans()" class="btn btn-primary w-full py-2.5">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                         </svg>
-                        Compute K-Means Clustering
+                        Re-run with New Random Start
                     </button>
                 </div>
 
-                <!-- Panel 4: Region Growing -->
-                <div id="panel-region" class="alg-panel hidden flex flex-col gap-4">
-                    <div class="bg-indigo-950/30 border border-indigo-900/50 p-3 rounded-lg">
-                        <span class="text-xs font-semibold text-indigo-400 flex items-center gap-1.5">
-                            <span class="flex h-2 w-2 relative">
-                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                                <span class="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
-                            </span>
-                            Setup Action Required:
+                <!-- Panel: Region Growing -->
+                <div id="panel-region" class="alg-panel hidden flex flex-col gap-5">
+                    <div class="note-accent flex items-start gap-2.5">
+                        <span class="relative mt-1.5 flex h-2 w-2 shrink-0">
+                            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60"></span>
+                            <span class="relative inline-flex h-2 w-2 rounded-full bg-accent"></span>
                         </span>
-                        <p class="text-xs text-gray-300 mt-1 leading-relaxed">
-                            Click anywhere on either <strong>the image canvas</strong> to set a seed coordinate point.
-                        </p>
+                        <p>Click or tap anywhere on <strong class="font-semibold text-fg">the source image</strong> to set the seed point.</p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 text-center text-xs">
-                        <div class="bg-gray-950 p-2 rounded border border-gray-800">
-                            <span class="text-gray-400 block">Seed Coordinate</span>
-                            <span id="region-seed-coord" class="font-mono font-bold text-indigo-400">Not selected</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="stat">
+                            <span class="section-label block">Seed</span>
+                            <span id="region-seed-coord" class="mt-0.5 block font-mono text-[13px] font-medium text-fg">Not selected</span>
                         </div>
-                        <div class="bg-gray-950 p-2 rounded border border-gray-800">
-                            <span class="text-gray-400 block">Seed Color</span>
-                            <span id="region-seed-color" class="font-mono font-bold text-indigo-400">---</span>
+                        <div class="stat">
+                            <span class="section-label block">Seed Color</span>
+                            <span id="region-seed-color" class="mt-0.5 block font-mono text-[13px] font-medium text-fg">---</span>
                         </div>
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-400 flex justify-between mb-1">
-                            <span>Color/Intensity Tolerance</span>
-                            <span id="region-tol-val" class="font-mono text-indigo-400">20</span>
+                        <label for="region-tol-slider" class="field-label">
+                            <span>Color / Intensity Tolerance</span>
+                            <span id="region-tol-val" class="value-pill">20</span>
                         </label>
-                        <input type="range" id="region-tol-slider" min="1" max="100" value="20" class="w-full accent-indigo-500 bg-gray-800 rounded-lg appearance-none h-1.5 cursor-pointer">
+                        <input type="range" id="region-tol-slider" min="1" max="100" value="20" class="slider">
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <input type="checkbox" id="region-diagonal" class="rounded border-gray-700 bg-gray-800 text-indigo-600 focus:ring-indigo-500">
-                        <label for="region-diagonal" class="text-xs text-gray-300">Allow 8-connectivity (diagonal expansion)</label>
+                    <label for="region-diagonal" class="flex cursor-pointer items-center gap-2.5 text-[13px] text-fg-soft">
+                        <input type="checkbox" id="region-diagonal" class="checkbox">
+                        Allow 8-connectivity <span class="text-subtle">&middot; diagonal expansion</span>
+                    </label>
+                </div>
+
+                <!-- Panel: Watershed -->
+                <div id="panel-watershed" class="alg-panel hidden flex flex-col gap-5">
+                    <p class="note">
+                        Treats the gradient magnitude as a landscape. Flat basins (low gradient) become markers, then the landscape is flooded from them in order of height; where floods meet is a region boundary. Noise creates many basins, so watershed tends to over-segment &mdash; try adding blur.
+                    </p>
+
+                    <div>
+                        <label for="ws-marker-slider" class="field-label">
+                            <span>Marker Threshold <span class="font-normal text-subtle">&middot; max gradient</span></span>
+                            <span id="ws-marker-val" class="value-pill">6</span>
+                        </label>
+                        <input type="range" id="ws-marker-slider" min="1" max="60" value="6" class="slider">
                     </div>
+                    <div>
+                        <label for="ws-minsize-slider" class="field-label">
+                            <span>Min Marker Area <span class="font-normal text-subtle">&middot; px</span></span>
+                            <span id="ws-minsize-val" class="value-pill">30</span>
+                        </label>
+                        <input type="range" id="ws-minsize-slider" min="1" max="400" value="30" class="slider">
+                    </div>
+
+                    <div>
+                        <span class="section-label">Display</span>
+                        <div class="seg mt-2 flex">
+                            <button id="ws-mode-colors" onclick="setWatershedMode('colors')" class="seg-item is-active">Regions</button>
+                            <button id="ws-mode-mean" onclick="setWatershedMode('mean')" class="seg-item">Mean Color</button>
+                            <button id="ws-mode-boundaries" onclick="setWatershedMode('boundaries')" class="seg-item">Boundaries</button>
+                        </div>
+                    </div>
+                    <p id="ws-status" class="status-line">&nbsp;</p>
                 </div>
 
             </div>
 
             <!-- Theory Box -->
-            <div class="border-t border-gray-800 pt-4 text-xs text-gray-400">
-                <span class="font-bold text-gray-200 block mb-1">Why Handcrafted Algorithms Fall Short</span>
-                <p class="leading-relaxed">
+            <div class="border-t border-line pt-5">
+                <span class="section-label">Why handcrafted algorithms fall short</span>
+                <p class="mt-2 text-[13px] leading-relaxed text-muted">
                     These operations treat pixels as isolated coordinates or raw arrays. They lack context: a thresholding filter splits a shadow from a cat based solely on illumination, never understanding that both belong to a single "cat" object.
                 </p>
             </div>
         </section>
 
         <!-- Right: Interactive Canvas Workspace -->
-        <section class="lg:col-span-8 flex flex-col gap-6">
-            
+        <section class="flex flex-col gap-5 lg:col-span-8">
+
             <!-- Canvas Side-by-Side Panel -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 items-stretch">
-                
+            <div class="grid flex-1 grid-cols-1 items-stretch gap-5 md:grid-cols-2">
+
                 <!-- Input Canvas -->
-                <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col min-h-[300px]">
-                    <div class="flex items-center justify-between mb-3">
+                <div class="card flex min-h-[340px] flex-col p-4">
+                    <div class="mb-3 flex h-8 items-center justify-between">
                         <div class="flex items-center gap-2">
-                            <span class="flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-                            <h2 class="text-sm font-semibold">Source Image</h2>
+                            <span class="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgb(16_185_129/0.18)]"></span>
+                            <h2 class="text-sm font-semibold text-fg">Source Image</h2>
                         </div>
-                        <span class="text-xs text-gray-400 font-mono" id="img-dimensions">512 x 512</span>
+                        <span id="img-dimensions" class="value-pill text-muted">&mdash;</span>
                     </div>
 
-                    <div class="flex-1 rounded-lg overflow-hidden border border-gray-800 canvas-container flex items-center justify-center min-h-0 relative">
-                        <canvas id="canvas-input" class="max-w-full max-h-[50vh] object-contain cursor-crosshair shadow-lg"></canvas>
+                    <div class="canvas-container flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-line">
+                        <canvas id="canvas-input" class="max-h-[50vh] max-w-full cursor-crosshair rounded-md object-contain shadow-xl shadow-black/20"></canvas>
                         <!-- Floating selection overlay for region growing -->
-                        <div id="seed-marker" class="absolute hidden w-4 h-4 -ml-2 -mt-2 border-2 border-red-500 rounded-full pointer-events-none flex items-center justify-center">
-                            <div class="w-1 h-1 bg-red-500 rounded-full"></div>
+                        <div id="seed-marker" class="pointer-events-none absolute -ml-2.5 -mt-2.5 hidden h-5 w-5 rounded-full border-2 border-white bg-red-500/30 shadow-[0_0_0_2px_rgb(239_68_68),0_2px_8px_rgb(0_0_0/0.4)]">
                         </div>
                     </div>
                 </div>
 
                 <!-- Output Canvas -->
-                <div class="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col min-h-[300px]">
-                    <div class="flex items-center justify-between mb-3">
+                <div class="card flex min-h-[340px] flex-col p-4">
+                    <div class="mb-3 flex h-8 items-center justify-between">
                         <div class="flex items-center gap-2">
-                            <span class="flex h-2.5 w-2.5 rounded-full bg-indigo-500"></span>
-                            <h2 class="text-sm font-semibold">Processed Segmentation Output</h2>
+                            <span class="gradient-accent h-2 w-2 rounded-full shadow-[0_0_0_3px_rgb(var(--c-accent)/0.18)]"></span>
+                            <h2 class="text-sm font-semibold text-fg">Segmentation Output</h2>
                         </div>
-                        <button onclick="downloadOutput()" class="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        <button onclick="downloadOutput()" class="btn-ghost inline-flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                             </svg>
                             Export PNG
                         </button>
                     </div>
 
-                    <div class="flex-1 rounded-lg overflow-hidden border border-gray-800 canvas-container flex items-center justify-center min-h-0">
-                        <canvas id="canvas-output" class="max-w-full max-h-[50vh] object-contain shadow-lg"></canvas>
+                    <div class="mb-3 flex items-center gap-3 text-xs text-muted">
+                        <label for="overlay-slider" class="whitespace-nowrap font-medium">Output Opacity</label>
+                        <input type="range" id="overlay-slider" min="0" max="100" value="100" class="slider flex-1">
+                        <span id="overlay-val" class="value-pill w-12 text-center">100%</span>
+                    </div>
+
+                    <div class="canvas-container flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-line">
+                        <canvas id="canvas-output" class="max-h-[50vh] max-w-full rounded-md object-contain shadow-xl shadow-black/20"></canvas>
                     </div>
                 </div>
             </div>
 
             <!-- Conceptual Comparison Footer (Semantic Gap Analysis) -->
-            <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-lg">
-                <div class="flex items-center gap-2 mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                    </svg>
-                    <h3 class="text-sm font-semibold text-gray-200">The Semantic Gap Breakdown</h3>
+            <div class="card p-5">
+                <div class="mb-4 flex items-center gap-2.5">
+                    <span class="grid h-7 w-7 place-items-center rounded-lg bg-accent/10 text-accent-fg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                        </svg>
+                    </span>
+                    <h3 class="text-sm font-semibold text-fg">The Semantic Gap</h3>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800/80">
-                        <h4 class="font-bold text-gray-300 mb-1">1. Classical Limitations</h4>
-                        <p class="text-gray-400 leading-relaxed">
+                <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <div class="rounded-xl bg-sunken p-4 ring-1 ring-inset ring-line">
+                        <span class="font-mono text-[11px] font-medium text-subtle">01</span>
+                        <h4 class="mt-1 text-[13px] font-semibold text-fg">Classical Limitations</h4>
+                        <p class="mt-1.5 text-[13px] leading-relaxed text-muted">
                             Relies entirely on contrast differentials, edge discontinuities, or mathematical distance in uniform channels. Noise, lighting, and texture disrupt boundaries.
                         </p>
                     </div>
-                    <div class="bg-gray-950 p-3 rounded-lg border border-gray-800/80">
-                        <h4 class="font-bold text-gray-300 mb-1">2. Deep Learning Solution</h4>
-                        <p class="text-gray-400 leading-relaxed">
+                    <div class="rounded-xl bg-sunken p-4 ring-1 ring-inset ring-line">
+                        <span class="font-mono text-[11px] font-medium text-subtle">02</span>
+                        <h4 class="mt-1 text-[13px] font-semibold text-fg">Deep Learning Solution</h4>
+                        <p class="mt-1.5 text-[13px] leading-relaxed text-muted">
                             Deep networks (like FCN, U-Net, or Segment Anything) project pixels into higher-dimensional manifolds where spatial layers capture semantic "meanings" independent of illumination or local noise.
                         </p>
                     </div>
-                    <div class="bg-gray-950 p-3 rounded-lg border border-indigo-900/40 bg-indigo-950/10">
-                        <h4 class="font-bold text-indigo-300 mb-1">3. Experiment Idea</h4>
-                        <p class="text-gray-400 leading-relaxed">
-                            Load the continuous gradient preset. Try <strong>Thresholding</strong> or <strong>Edge Detection</strong>. Notice how a single soft transition completely breaks simple, deterministic mathematical barriers!
+                    <div class="rounded-xl bg-accent/[0.07] p-4 ring-1 ring-inset ring-accent/25">
+                        <span class="font-mono text-[11px] font-medium text-accent-fg">03</span>
+                        <h4 class="mt-1 text-[13px] font-semibold text-accent-fg">Experiment Idea</h4>
+                        <p class="mt-1.5 text-[13px] leading-relaxed text-fg-soft">
+                            Load the continuous gradient preset. Try <strong class="font-semibold text-fg">Thresholding</strong> or <strong class="font-semibold text-fg">Edge Detection</strong>. Notice how a single soft transition completely breaks simple, deterministic mathematical barriers!
                         </p>
                     </div>
                 </div>
             </div>
+
+            <p class="pb-1 text-center text-[11px] text-subtle">All processing runs locally in your browser &middot; HTML5 Canvas &amp; vanilla JavaScript</p>
         </section>
 
     </main>
-
-    <!-- App State and Processing Logic -->
     <script>
         // DOM Elements
         const canvasInput = document.getElementById('canvas-input');
@@ -372,6 +495,8 @@
         const kmeansKVal = document.getElementById('kmeans-k-val');
         const kmeansIterSlider = document.getElementById('kmeans-iter-slider');
         const kmeansIterVal = document.getElementById('kmeans-iter-val');
+        const kmeansStatus = document.getElementById('kmeans-status');
+        let kmeansSeed = 1; // Fixed seed => stable result until the user asks for a new random start
 
         // Region Growing options
         const regionTolSlider = document.getElementById('region-tol-slider');
@@ -382,6 +507,60 @@
         const seedMarker = document.getElementById('seed-marker');
         let selectedSeed = null; // {x, y}
 
+        // Adaptive threshold options
+        const adaptiveThresholdControls = document.getElementById('adaptive-threshold-controls');
+        const adaptiveBlockSlider = document.getElementById('adaptive-block-slider');
+        const adaptiveBlockVal = document.getElementById('adaptive-block-val');
+        const adaptiveCSlider = document.getElementById('adaptive-c-slider');
+        const adaptiveCVal = document.getElementById('adaptive-c-val');
+
+        // Canny options
+        let cannyStage = 'final'; // gradient | nms | hysteresis | final
+        const cannySigmaSlider = document.getElementById('canny-sigma-slider');
+        const cannySigmaVal = document.getElementById('canny-sigma-val');
+        const cannyLowSlider = document.getElementById('canny-low-slider');
+        const cannyLowVal = document.getElementById('canny-low-val');
+        const cannyHighSlider = document.getElementById('canny-high-slider');
+        const cannyHighVal = document.getElementById('canny-high-val');
+        const cannyStatus = document.getElementById('canny-status');
+
+        // Watershed options
+        let watershedMode = 'colors'; // colors | mean | boundaries
+        const wsMarkerSlider = document.getElementById('ws-marker-slider');
+        const wsMarkerVal = document.getElementById('ws-marker-val');
+        const wsMinSizeSlider = document.getElementById('ws-minsize-slider');
+        const wsMinSizeVal = document.getElementById('ws-minsize-val');
+        const wsStatus = document.getElementById('ws-status');
+
+        // Mark the active button of a group whose ids are `${prefix}${value}` (styled via .is-active)
+        function setButtonGroup(prefix, values, active) {
+            values.forEach(v => {
+                const btn = document.getElementById(`${prefix}${v}`);
+                btn.classList.toggle('is-active', v === active);
+                btn.setAttribute('aria-pressed', String(v === active));
+            });
+        }
+
+        // Range sliders show a filled track up to the current value (see .slider in css/input.css)
+        function syncSliderFill(slider) {
+            const min = parseFloat(slider.min) || 0;
+            const max = parseFloat(slider.max) || 100;
+            const pct = ((parseFloat(slider.value) - min) / (max - min)) * 100;
+            slider.style.setProperty('--fill', `${pct}%`);
+        }
+        function syncAllSliders() {
+            document.querySelectorAll('input[type="range"]').forEach(syncSliderFill);
+        }
+
+        // Histogram & output overlay
+        const histogramCanvas = document.getElementById('histogram-canvas');
+        const ctxHistogram = histogramCanvas.getContext('2d');
+        const overlaySlider = document.getElementById('overlay-slider');
+        const overlayVal = document.getElementById('overlay-val');
+        const resultCanvas = document.createElement('canvas'); // Holds the raw algorithm output
+        const ctxResult = resultCanvas.getContext('2d');
+        let lastOutput = null;
+
         // Base image storage
         let baseImage = new Image();
 
@@ -391,7 +570,24 @@
             setupEventListeners();
         };
 
+        // Coalesce rapid slider events into one processing pass per frame
+        let processPending = false;
+        function scheduleProcess() {
+            if (processPending) return;
+            processPending = true;
+            requestAnimationFrame(() => {
+                processPending = false;
+                processImage();
+            });
+        }
+
         function setupEventListeners() {
+            // Keep slider fills in sync as they are dragged
+            syncAllSliders();
+            document.addEventListener('input', (e) => {
+                if (e.target.matches('input[type="range"]')) syncSliderFill(e.target);
+            });
+
             // Preset selector Change
             presetSelector.addEventListener('change', (e) => {
                 loadPreset(e.target.value);
@@ -399,51 +595,103 @@
 
             // Image file loader
             imageLoader.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                e.target.value = ''; // Allow re-uploading the same file
+                if (!file) return;
+
                 const reader = new FileReader();
                 reader.onload = function(event) {
-                    baseImage = new Image();
-                    baseImage.onload = function() {
-                        resetCanvasWithImage(baseImage);
+                    const img = new Image();
+                    img.onload = function() {
+                        presetSelector.value = 'custom';
+                        resetCanvasWithImage(img);
                     };
-                    baseImage.src = event.target.result;
+                    img.onerror = function() {
+                        alert('Could not load that file as an image.');
+                    };
+                    img.src = event.target.result;
                 };
-                if (e.target.files[0]) {
-                    reader.readAsDataURL(e.target.files[0]);
-                }
+                reader.readAsDataURL(file);
             });
 
             // Interactive inputs
             blurSlider.addEventListener('input', (e) => {
                 blurVal.innerText = `${e.target.value}px`;
-                processImage();
+                scheduleProcess();
             });
 
             threshSlider.addEventListener('input', (e) => {
                 threshVal.innerText = e.target.value;
-                processImage();
+                scheduleProcess();
             });
 
             edgeCutoffSlider.addEventListener('input', (e) => {
                 edgeCutoffVal.innerText = e.target.value;
-                processImage();
+                scheduleProcess();
             });
 
             kmeansKSlider.addEventListener('input', (e) => {
                 kmeansKVal.innerText = e.target.value;
+                scheduleProcess();
             });
             kmeansIterSlider.addEventListener('input', (e) => {
                 kmeansIterVal.innerText = e.target.value;
+                scheduleProcess();
             });
 
             regionTolSlider.addEventListener('input', (e) => {
                 regionTolVal.innerText = e.target.value;
-                if (selectedSeed) {
-                    processImage();
-                }
+                scheduleProcess();
+            });
+            regionDiagonal.addEventListener('change', scheduleProcess);
+
+            // Adaptive threshold
+            adaptiveBlockSlider.addEventListener('input', (e) => {
+                adaptiveBlockVal.innerText = e.target.value;
+                scheduleProcess();
+            });
+            adaptiveCSlider.addEventListener('input', (e) => {
+                adaptiveCVal.innerText = e.target.value;
+                scheduleProcess();
             });
 
-            // Coordinate clicks on canvas-input for Region Growing
-            canvasInput.addEventListener('mousedown', (e) => {
+            // Canny (keep low <= high by pushing the other slider)
+            cannySigmaSlider.addEventListener('input', (e) => {
+                cannySigmaVal.innerText = (e.target.value / 10).toFixed(1);
+                scheduleProcess();
+            });
+            const syncCannyLabels = () => {
+                cannyLowVal.innerText = cannyLowSlider.value;
+                cannyHighVal.innerText = cannyHighSlider.value;
+            };
+            cannyLowSlider.addEventListener('input', () => {
+                if (+cannyLowSlider.value > +cannyHighSlider.value) cannyHighSlider.value = cannyLowSlider.value;
+                syncCannyLabels();
+                scheduleProcess();
+            });
+            cannyHighSlider.addEventListener('input', () => {
+                if (+cannyHighSlider.value < +cannyLowSlider.value) cannyLowSlider.value = cannyHighSlider.value;
+                syncCannyLabels();
+                scheduleProcess();
+            });
+
+            // Watershed
+            wsMarkerSlider.addEventListener('input', (e) => {
+                wsMarkerVal.innerText = e.target.value;
+                scheduleProcess();
+            });
+            wsMinSizeSlider.addEventListener('input', (e) => {
+                wsMinSizeVal.innerText = e.target.value;
+                scheduleProcess();
+            });
+
+            overlaySlider.addEventListener('input', (e) => {
+                overlayVal.innerText = `${e.target.value}%`;
+                renderOutput(lastOutput);
+            });
+
+            // Seed selection on the source image (mouse, pen and touch)
+            canvasInput.addEventListener('pointerdown', (e) => {
                 const rect = canvasInput.getBoundingClientRect();
                 const scaleX = canvasInput.width / rect.width;
                 const scaleY = canvasInput.height / rect.height;
@@ -454,110 +702,156 @@
                     setSelectedSeed(x, y);
                 }
             });
+
+            // Click / drag on the histogram to pick a manual cutoff
+            const setCutoffFromHistogram = (e) => {
+                const rect = histogramCanvas.getBoundingClientRect();
+                const value = Math.max(0, Math.min(255, Math.round(((e.clientX - rect.left) / rect.width) * 255)));
+                if (thresholdMethod !== 'manual') setThresholdMethod('manual');
+                threshSlider.value = value;
+                threshVal.innerText = value;
+                scheduleProcess();
+            };
+            histogramCanvas.addEventListener('pointerdown', (e) => {
+                histogramCanvas.setPointerCapture(e.pointerId);
+                setCutoffFromHistogram(e);
+            });
+            histogramCanvas.addEventListener('pointermove', (e) => {
+                if (histogramCanvas.hasPointerCapture(e.pointerId)) setCutoffFromHistogram(e);
+            });
+
+            // Keep the seed marker aligned whenever the layout changes
+            const observer = new ResizeObserver(positionSeedMarker);
+            observer.observe(canvasInput);
+            observer.observe(seedMarker.parentElement);
         }
 
         // Switch workspace tabs
         function switchAlgorithm(alg) {
             activeAlgorithm = alg;
-            
+
             // Toggle Tab UI
             document.querySelectorAll('.alg-tab').forEach(btn => {
-                btn.className = "alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border border-gray-800 text-gray-400 hover:border-gray-700 hover:text-gray-200 text-left flex flex-col transition-all";
+                const active = btn.id === `tab-${alg}`;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', String(active));
             });
-            const activeTab = document.getElementById(`tab-${alg}`);
-            activeTab.className = "alg-tab px-3 py-2.5 rounded-lg text-sm font-medium border text-left flex flex-col transition-all bg-indigo-950/40 border-indigo-500 text-indigo-200";
 
             // Toggle Control Panels UI
             document.querySelectorAll('.alg-panel').forEach(p => p.classList.add('hidden'));
             document.getElementById(`panel-${alg}`).classList.remove('hidden');
 
-            if (alg === 'region') {
-                seedMarker.classList.remove('hidden');
-                if (!selectedSeed) {
-                    // Default to center pixel if nothing selected yet
-                    setSelectedSeed(Math.floor(canvasInput.width / 2), Math.floor(canvasInput.height / 2));
-                }
-            } else {
-                seedMarker.classList.add('hidden');
+            if (alg === 'region' && !selectedSeed) {
+                // Default to center pixel if nothing selected yet
+                assignSeed(Math.floor(canvasInput.width / 2), Math.floor(canvasInput.height / 2));
             }
-
+            positionSeedMarker();
             processImage();
+        }
+
+        // Light / dark theme (the initial theme is applied by the script in <head>)
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
+            processImage(); // Redraw canvas-based UI (histogram) in the new colors
+        }
+
+        // Follow the OS theme while the user hasn't picked one explicitly
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+            let saved = null;
+            try { saved = localStorage.getItem('theme'); } catch (err) {}
+            if (saved) return;
+            document.documentElement.classList.toggle('dark', e.matches);
+            processImage();
+        });
+
+        // Read a theme token (e.g. 'accent-fg') as a CSS color string for canvas drawing
+        function themeColor(name) {
+            const rgb = getComputedStyle(document.documentElement).getPropertyValue(`--c-${name}`).trim();
+            return `rgb(${rgb.split(/\s+/).join(',')})`;
         }
 
         function toggleGrayscale() {
             isGrayscaleForced = !isGrayscaleForced;
-            forceGrayscaleBtn.innerText = `Force Grayscale: ${isGrayscaleForced ? 'ON' : 'OFF'}`;
-            forceGrayscaleBtn.className = isGrayscaleForced
-                ? 'text-xs bg-indigo-600 hover:bg-indigo-500 border border-indigo-500 px-2.5 py-1 rounded transition-all text-white font-medium'
-                : 'text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded transition-all text-indigo-300';
+            forceGrayscaleBtn.innerText = `Grayscale: ${isGrayscaleForced ? 'On' : 'Off'}`;
+            forceGrayscaleBtn.classList.toggle('is-active', isGrayscaleForced);
+            forceGrayscaleBtn.setAttribute('aria-pressed', String(isGrayscaleForced));
             processImage();
         }
 
         function setThresholdMethod(method) {
-            thresholdMethod = method;
-            const btnManual = document.getElementById('btn-thresh-manual');
-            const btnOtsu = document.getElementById('btn-thresh-otsu');
-
-            if (method === 'manual') {
-                btnManual.className = "px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white transition-all";
-                btnOtsu.className = "px-3 py-1 rounded text-xs font-medium text-gray-400 hover:text-white transition-all";
-                manualThresholdControls.classList.remove('hidden');
-                otsuThresholdInfo.classList.add('hidden');
-            } else {
-                btnOtsu.className = "px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white transition-all";
-                btnManual.className = "px-3 py-1 rounded text-xs font-medium text-gray-400 hover:text-white transition-all";
-                manualThresholdControls.classList.add('hidden');
-                otsuThresholdInfo.classList.remove('hidden');
-            }
+            thresholdMethod = method; // manual | otsu | adaptive
+            setButtonGroup('btn-thresh-', ['manual', 'otsu', 'adaptive'], method);
+            manualThresholdControls.classList.toggle('hidden', method !== 'manual');
+            otsuThresholdInfo.classList.toggle('hidden', method !== 'otsu');
+            adaptiveThresholdControls.classList.toggle('hidden', method !== 'adaptive');
             processImage();
         }
 
         function setEdgeMode(mode) {
             edgeMode = mode;
-            const btnMag = document.getElementById('btn-edge-magnitude');
-            const btnBin = document.getElementById('btn-edge-binary');
-
-            if (mode === 'magnitude') {
-                btnMag.className = "px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all border border-indigo-500";
-                btnBin.className = "px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700";
-            } else {
-                btnBin.className = "px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all border border-indigo-500";
-                btnMag.className = "px-3 py-2 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-all border border-gray-700";
-            }
+            setButtonGroup('btn-edge-', ['magnitude', 'binary'], mode);
             processImage();
         }
 
-        function setSelectedSeed(x, y) {
+        function setCannyStage(stage) {
+            cannyStage = stage;
+            setButtonGroup('canny-stage-', ['gradient', 'nms', 'hysteresis', 'final'], stage);
+            processImage();
+        }
+
+        function setWatershedMode(mode) {
+            watershedMode = mode;
+            setButtonGroup('ws-mode-', ['colors', 'mean', 'boundaries'], mode);
+            processImage();
+        }
+
+        // Store the seed without reprocessing (seed color is read during region growing)
+        function assignSeed(x, y) {
             selectedSeed = { x, y };
-            
-            // Read coordinate color
-            const imgData = ctxInput.getImageData(x, y, 1, 1).data;
-            const r = imgData[0];
-            const g = imgData[1];
-            const b = imgData[2];
-
             regionSeedCoord.innerText = `(${x}, ${y})`;
-            regionSeedColor.innerText = `rgb(${r},${g},${b})`;
-            
-            // Reposition physical marker
-            const rect = canvasInput.getBoundingClientRect();
-            const posX = rect.left + (x / canvasInput.width) * rect.width;
-            const posY = rect.top + (y / canvasInput.height) * rect.height;
+        }
 
-            seedMarker.style.left = `${posX + window.scrollX}px`;
-            seedMarker.style.top = `${posY + window.scrollY}px`;
-            
+        function setSelectedSeed(x, y) {
+            assignSeed(x, y);
+            positionSeedMarker();
             if (activeAlgorithm === 'region') {
                 processImage();
             }
         }
 
-        // Reposition target seed marker on window resize to ensure correct position in iframe
-        window.addEventListener('resize', () => {
-            if (selectedSeed && activeAlgorithm === 'region') {
-                setSelectedSeed(selectedSeed.x, selectedSeed.y);
+        // Place the marker over the seed pixel, relative to its (position: relative) container
+        function positionSeedMarker() {
+            if (!selectedSeed || activeAlgorithm !== 'region') {
+                seedMarker.classList.add('hidden');
+                return;
             }
-        });
+            seedMarker.classList.remove('hidden');
+
+            const container = seedMarker.parentElement;
+            const canvasRect = canvasInput.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            const posX = canvasRect.left - containerRect.left - container.clientLeft
+                + ((selectedSeed.x + 0.5) / canvasInput.width) * canvasRect.width;
+            const posY = canvasRect.top - containerRect.top - container.clientTop
+                + ((selectedSeed.y + 0.5) / canvasInput.height) * canvasRect.height;
+
+            seedMarker.style.left = `${posX}px`;
+            seedMarker.style.top = `${posY}px`;
+        }
+
+        // Called whenever a new preset or upload becomes the base image
+        function onBaseImageReady() {
+            selectedSeed = null;
+            regionSeedCoord.innerText = 'Not selected';
+            regionSeedColor.innerText = '---';
+
+            if (activeAlgorithm === 'region') {
+                assignSeed(Math.floor(canvasInput.width / 2), Math.floor(canvasInput.height / 2));
+            }
+            positionSeedMarker();
+            processImage();
+        }
 
         // Generates preloaded visuals to avoid remote canvas cross-origin blocks
         function loadPreset(type) {
@@ -644,15 +938,13 @@
             // Save state and build pipeline
             baseImage = new Image();
             baseImage.src = canvasInput.toDataURL();
-            baseImage.onload = () => {
-                selectedSeed = null;
-                seedMarker.classList.add('hidden');
-                processImage();
-            };
+            baseImage.onload = onBaseImageReady;
         }
 
         // Pipeline Orchestrator
         function processImage() {
+            syncAllSliders(); // Covers sliders changed from code (histogram click, Canny low/high coupling)
+
             // Match canvas outputs
             canvasOutput.width = canvasInput.width;
             canvasOutput.height = canvasInput.height;
@@ -665,7 +957,7 @@
             let imgDataInput = ctxInput.getImageData(0, 0, canvasInput.width, canvasInput.height);
             
             // Preprocessing: Convert image to grayscale inside calculations if needed
-            if (isGrayscaleForced || activeAlgorithm === 'threshold' || activeAlgorithm === 'edge') {
+            if (isGrayscaleForced || ['threshold', 'edge', 'canny'].includes(activeAlgorithm)) {
                 imgDataInput = convertGrayscale(imgDataInput);
             }
 
@@ -679,23 +971,42 @@
             ctxInput.putImageData(imgDataInput, 0, 0);
 
             // Execute selected classical algorithm
-            let imgDataOutput;
+            let imgDataOutput = null;
 
             if (activeAlgorithm === 'threshold') {
                 imgDataOutput = applyThreshold(imgDataInput);
             } else if (activeAlgorithm === 'edge') {
                 imgDataOutput = applySobelEdges(imgDataInput);
             } else if (activeAlgorithm === 'kmeans') {
-                // K-Means is handled asynchronously / manually via runKMeans button.
-                // We show input copy or wait.
-                imgDataOutput = ctxInput.getImageData(0, 0, canvasInput.width, canvasInput.height);
+                imgDataOutput = applyKMeans(imgDataInput);
             } else if (activeAlgorithm === 'region') {
                 imgDataOutput = applyRegionGrowing(imgDataInput);
+            } else if (activeAlgorithm === 'canny') {
+                imgDataOutput = applyCanny(imgDataInput);
+            } else if (activeAlgorithm === 'watershed') {
+                imgDataOutput = applyWatershed(imgDataInput);
             }
 
-            if (imgDataOutput) {
-                ctxOutput.putImageData(imgDataOutput, 0, 0);
+            lastOutput = imgDataOutput;
+            renderOutput(imgDataOutput);
+        }
+
+        // Draw the algorithm output, optionally blended over the (preprocessed) source image
+        function renderOutput(imgData) {
+            ctxOutput.clearRect(0, 0, canvasOutput.width, canvasOutput.height);
+            if (!imgData) return;
+
+            resultCanvas.width = imgData.width;
+            resultCanvas.height = imgData.height;
+            ctxResult.putImageData(imgData, 0, 0);
+
+            const opacity = parseInt(overlaySlider.value) / 100;
+            if (opacity < 1) {
+                ctxOutput.drawImage(canvasInput, 0, 0);
             }
+            ctxOutput.globalAlpha = opacity;
+            ctxOutput.drawImage(resultCanvas, 0, 0);
+            ctxOutput.globalAlpha = 1;
         }
 
         // Grayscale Processor
@@ -811,19 +1122,28 @@
         // ALGORITHM 1: THRESHOLDING
         function applyThreshold(imgData) {
             const data = imgData.data;
+            const histogram = computeHistogram(imgData);
+
+            if (thresholdMethod === 'adaptive') {
+                drawHistogram(histogram, null); // No single global cutoff to mark
+                return applyAdaptiveThreshold(imgData);
+            }
+
             let limit = parseInt(threshSlider.value);
 
             if (thresholdMethod === 'otsu') {
-                limit = computeOtsuThreshold(imgData);
+                limit = computeOtsuThreshold(histogram, imgData.width * imgData.height);
                 otsuComputedVal.innerText = limit;
             }
+            drawHistogram(histogram, limit);
 
             const outImg = ctxOutput.createImageData(imgData.width, imgData.height);
             const outData = outImg.data;
 
             for (let i = 0; i < data.length; i += 4) {
                 const intensity = data[i]; // Grayscale expected
-                const outputVal = intensity >= limit ? 255 : 0;
+                // Strictly greater: Otsu's threshold belongs to the background class
+                const outputVal = intensity > limit ? 255 : 0;
                 outData[i] = outputVal;
                 outData[i+1] = outputVal;
                 outData[i+2] = outputVal;
@@ -832,17 +1152,86 @@
             return outImg;
         }
 
-        // Otsu's optimal global variance separation 
-        function computeOtsuThreshold(imgData) {
+        // 256-bin intensity histogram (reads the red channel; image is grayscale here)
+        function computeHistogram(imgData) {
             const data = imgData.data;
-            const histogram = new Array(256).fill(0);
-            const total = imgData.width * imgData.height;
-
-            // Fill Histogram
+            const histogram = new Uint32Array(256);
             for (let i = 0; i < data.length; i += 4) {
                 histogram[data[i]]++;
             }
+            return histogram;
+        }
 
+        // Draw histogram bars (log scale) with the active cutoff marked
+        function drawHistogram(histogram, cutoff) {
+            const w = histogramCanvas.width;
+            const h = histogramCanvas.height;
+            ctxHistogram.clearRect(0, 0, w, h);
+
+            const colorAbove = themeColor('accent-fg'); // becomes white
+            const colorBelow = themeColor('subtle');    // becomes black
+            const colorNeutral = themeColor('muted');   // adaptive mode: no global cutoff
+
+            let max = 0;
+            for (let i = 0; i < 256; i++) max = Math.max(max, histogram[i]);
+            const logMax = Math.log1p(max) || 1;
+
+            for (let i = 0; i < 256; i++) {
+                if (!histogram[i]) continue;
+                const barH = Math.max(1, (Math.log1p(histogram[i]) / logMax) * (h - 2));
+                ctxHistogram.fillStyle = cutoff === null ? colorNeutral : (i > cutoff ? colorAbove : colorBelow);
+                ctxHistogram.fillRect(i, h - barH, 1, barH);
+            }
+
+            if (cutoff !== null) {
+                ctxHistogram.fillStyle = '#ef4444';
+                ctxHistogram.fillRect(cutoff, 0, 1, h);
+            }
+        }
+
+        // Adaptive (local mean - C) thresholding using an integral image for O(1) window sums
+        function applyAdaptiveThreshold(imgData) {
+            const width = imgData.width;
+            const height = imgData.height;
+            const data = imgData.data;
+            const r = (parseInt(adaptiveBlockSlider.value) - 1) / 2;
+            const C = parseInt(adaptiveCSlider.value);
+
+            // integral[(y+1)*(width+1) + (x+1)] = sum of gray over [0..x] x [0..y]
+            const stride = width + 1;
+            const integral = new Float64Array(stride * (height + 1));
+            for (let y = 0; y < height; y++) {
+                let rowSum = 0;
+                for (let x = 0; x < width; x++) {
+                    rowSum += data[(y * width + x) * 4];
+                    integral[(y + 1) * stride + (x + 1)] = integral[y * stride + (x + 1)] + rowSum;
+                }
+            }
+
+            const outImg = ctxOutput.createImageData(width, height);
+            const outData = outImg.data;
+            for (let y = 0; y < height; y++) {
+                const y0 = Math.max(0, y - r);
+                const y1 = Math.min(height - 1, y + r);
+                for (let x = 0; x < width; x++) {
+                    const x0 = Math.max(0, x - r);
+                    const x1 = Math.min(width - 1, x + r);
+                    const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+                    const sum = integral[(y1 + 1) * stride + (x1 + 1)] - integral[y0 * stride + (x1 + 1)]
+                              - integral[(y1 + 1) * stride + x0] + integral[y0 * stride + x0];
+                    const i = (y * width + x) * 4;
+                    const v = data[i] > sum / area - C ? 255 : 0;
+                    outData[i] = v;
+                    outData[i + 1] = v;
+                    outData[i + 2] = v;
+                    outData[i + 3] = 255;
+                }
+            }
+            return outImg;
+        }
+
+        // Otsu's optimal global variance separation 
+        function computeOtsuThreshold(histogram, total) {
             let sum = 0;
             for (let i = 0; i < 256; i++) {
                 sum += i * histogram[i];
@@ -884,6 +1273,9 @@
             const outImg = ctxOutput.createImageData(width, height);
             const dst = outImg.data;
             const cutoff = parseInt(edgeCutoffSlider.value);
+
+            // Start fully opaque black so the 1px border (no full 3x3 neighborhood) isn't transparent
+            for (let i = 3; i < dst.length; i += 4) dst[i] = 255;
 
             // Sobel Operators
             const kx = [
@@ -933,103 +1325,459 @@
             return outImg;
         }
 
-        // ALGORITHM 3: K-MEANS COLOR CLUSTERING (Asynchronous to handle iterations smoothly)
-        function runKMeans() {
-            // Build visual pipeline setup
-            const k = parseInt(kmeansKSlider.value);
-            const maxIterations = parseInt(kmeansIterSlider.value);
+        // ---------- Shared single-channel helpers (Canny & Watershed) ----------
 
-            let imgDataInput = ctxInput.getImageData(0, 0, canvasInput.width, canvasInput.height);
-            const width = imgDataInput.width;
-            const height = imgDataInput.height;
-            const pixels = imgDataInput.data;
+        // Luma grayscale as floats
+        function toGrayFloat(imgData) {
+            const data = imgData.data;
+            const n = imgData.width * imgData.height;
+            const gray = new Float32Array(n);
+            for (let p = 0; p < n; p++) {
+                gray[p] = 0.299 * data[p * 4] + 0.587 * data[p * 4 + 1] + 0.114 * data[p * 4 + 2];
+            }
+            return gray;
+        }
 
-            // Structure data: Array of color objects
-            const dataset = [];
-            for (let i = 0; i < pixels.length; i += 4) {
-                dataset.push({
-                    r: pixels[i],
-                    g: pixels[i+1],
-                    b: pixels[i+2],
-                    idx: i
-                });
+        // True separable Gaussian blur (radius = 3 sigma, clamped borders)
+        function gaussianBlurGray(gray, width, height, sigma) {
+            if (sigma < 0.1) return gray;
+            const radius = Math.ceil(sigma * 3);
+            const kernel = new Float32Array(2 * radius + 1);
+            let kSum = 0;
+            for (let i = -radius; i <= radius; i++) {
+                kernel[i + radius] = Math.exp(-(i * i) / (2 * sigma * sigma));
+                kSum += kernel[i + radius];
+            }
+            for (let i = 0; i < kernel.length; i++) kernel[i] /= kSum;
+
+            const tmp = new Float32Array(gray.length);
+            const out = new Float32Array(gray.length);
+            for (let y = 0; y < height; y++) {
+                const row = y * width;
+                for (let x = 0; x < width; x++) {
+                    let acc = 0;
+                    for (let i = -radius; i <= radius; i++) {
+                        const xx = Math.min(width - 1, Math.max(0, x + i));
+                        acc += kernel[i + radius] * gray[row + xx];
+                    }
+                    tmp[row + x] = acc;
+                }
+            }
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let acc = 0;
+                    for (let i = -radius; i <= radius; i++) {
+                        const yy = Math.min(height - 1, Math.max(0, y + i));
+                        acc += kernel[i + radius] * tmp[yy * width + x];
+                    }
+                    out[y * width + x] = acc;
+                }
+            }
+            return out;
+        }
+
+        // 3x3 Sobel gradients with clamped borders
+        function sobelGradients(gray, width, height) {
+            const n = width * height;
+            const gx = new Float32Array(n);
+            const gy = new Float32Array(n);
+            const mag = new Float32Array(n);
+            for (let y = 0; y < height; y++) {
+                const ym = Math.max(0, y - 1) * width;
+                const y0 = y * width;
+                const yp = Math.min(height - 1, y + 1) * width;
+                for (let x = 0; x < width; x++) {
+                    const xm = Math.max(0, x - 1);
+                    const xp = Math.min(width - 1, x + 1);
+                    const a = gray[ym + xm], b = gray[ym + x], c = gray[ym + xp];
+                    const d = gray[y0 + xm],                    f = gray[y0 + xp];
+                    const g = gray[yp + xm], h = gray[yp + x], i = gray[yp + xp];
+                    const sx = (c + 2 * f + i) - (a + 2 * d + g);
+                    const sy = (g + 2 * h + i) - (a + 2 * b + c);
+                    const p = y0 + x;
+                    gx[p] = sx;
+                    gy[p] = sy;
+                    mag[p] = Math.sqrt(sx * sx + sy * sy);
+                }
+            }
+            return { gx, gy, mag };
+        }
+
+        // Fill `out` with the 4-connected neighbors of pixel p; returns how many
+        function neighbors4(p, width, n, out) {
+            const x = p % width;
+            let k = 0;
+            if (x > 0) out[k++] = p - 1;
+            if (x < width - 1) out[k++] = p + 1;
+            if (p >= width) out[k++] = p - width;
+            if (p < n - width) out[k++] = p + width;
+            return k;
+        }
+
+        // ALGORITHM: CANNY EDGE DETECTION
+        function applyCanny(imgData) {
+            const width = imgData.width;
+            const height = imgData.height;
+            const n = width * height;
+            const sigma = parseInt(cannySigmaSlider.value) / 10;
+            const low = parseInt(cannyLowSlider.value);
+            const high = parseInt(cannyHighSlider.value);
+
+            // Step 1-2: smooth, then gradients. Divide by 4 so a sharp step of D gray levels gives magnitude ~D
+            const smoothed = gaussianBlurGray(toGrayFloat(imgData), width, height, sigma);
+            const { gx, gy, mag } = sobelGradients(smoothed, width, height);
+            for (let p = 0; p < n; p++) mag[p] /= 4;
+
+            // Step 3: non-maximum suppression along the gradient direction (borders dropped)
+            const nms = new Float32Array(n);
+            for (let y = 1; y < height - 1; y++) {
+                for (let x = 1; x < width - 1; x++) {
+                    const p = y * width + x;
+                    const m = mag[p];
+                    if (m === 0) continue;
+
+                    let angle = Math.atan2(gy[p], gx[p]) * 180 / Math.PI;
+                    if (angle < 0) angle += 180;
+                    let dx, dy;
+                    if (angle < 22.5 || angle >= 157.5) { dx = 1; dy = 0; }      // horizontal gradient
+                    else if (angle < 67.5)              { dx = 1; dy = 1; }      // 45 degrees
+                    else if (angle < 112.5)             { dx = 0; dy = 1; }      // vertical gradient
+                    else                                { dx = -1; dy = 1; }     // 135 degrees
+
+                    const ahead = mag[p + dy * width + dx];
+                    const behind = mag[p - dy * width - dx];
+                    // ">=" on one side keeps exactly one pixel when two neighbors tie
+                    if (m >= ahead && m > behind) nms[p] = m;
+                }
             }
 
-            // Step 1: Initialize random K centroids from dataset pixels
-            let centroids = [];
-            for (let i = 0; i < k; i++) {
-                const randomIdx = Math.floor(Math.random() * dataset.length);
-                centroids.push({
-                    r: dataset[randomIdx].r,
-                    g: dataset[randomIdx].g,
-                    b: dataset[randomIdx].b
-                });
+            // Step 4: double threshold (0 = none, 1 = weak, 2 = strong)
+            const state = new Uint8Array(n);
+            const isEdge = new Uint8Array(n);
+            const stack = new Int32Array(n);
+            let sp = 0;
+            let strongCount = 0;
+            let weakCount = 0;
+            for (let p = 0; p < n; p++) {
+                if (nms[p] >= high) {
+                    state[p] = 2;
+                    isEdge[p] = 1;
+                    stack[sp++] = p;
+                    strongCount++;
+                } else if (nms[p] >= low) {
+                    state[p] = 1;
+                    weakCount++;
+                }
             }
 
-            // Simple euclidean distance inside color space
-            function distance(p1, p2) {
-                return Math.sqrt(
-                    (p1.r - p2.r)**2 +
-                    (p1.g - p2.g)**2 +
-                    (p1.b - p2.b)**2
-                );
-            }
-
-            // Step 2 & 3: Iterate Assignment & Centroid update
-            for (let iter = 0; iter < maxIterations; iter++) {
-                const clusters = Array.from({ length: k }, () => []);
-
-                // Assignment Step
-                for (let i = 0; i < dataset.length; i++) {
-                    const pixel = dataset[i];
-                    let minDist = Infinity;
-                    let closestCentroidIdx = 0;
-
-                    for (let c = 0; c < k; c++) {
-                        const dist = distance(pixel, centroids[c]);
-                        if (dist < minDist) {
-                            minDist = dist;
-                            closestCentroidIdx = c;
+            // Step 5: hysteresis - keep weak pixels 8-connected to a strong one
+            let weakKept = 0;
+            while (sp > 0) {
+                const p = stack[--sp];
+                const x = p % width;
+                const y = (p - x) / width;
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                        const q = ny * width + nx;
+                        if (state[q] === 1 && !isEdge[q]) {
+                            isEdge[q] = 1;
+                            weakKept++;
+                            stack[sp++] = q;
                         }
                     }
-                    clusters[closestCentroidIdx].push(pixel);
-                    pixel.cluster = closestCentroidIdx;
-                }
-
-                // Update Step
-                for (let c = 0; c < k; c++) {
-                    const clusterPixels = clusters[c];
-                    if (clusterPixels.length === 0) continue;
-
-                    let sumR = 0, sumG = 0, sumB = 0;
-                    for (let i = 0; i < clusterPixels.length; i++) {
-                        sumR += clusterPixels[i].r;
-                        sumG += clusterPixels[i].g;
-                        sumB += clusterPixels[i].b;
-                    }
-                    centroids[c] = {
-                        r: Math.round(sumR / clusterPixels.length),
-                        g: Math.round(sumG / clusterPixels.length),
-                        b: Math.round(sumB / clusterPixels.length)
-                    };
                 }
             }
 
-            // Generate Output Visual
+            cannyStatus.innerText = `${strongCount} strong + ${weakKept} weak kept = ${strongCount + weakKept} edge px (${weakCount - weakKept} weak dropped)`;
+
+            // Render the selected stage
             const outImg = ctxOutput.createImageData(width, height);
-            const outData = outImg.data;
+            const dst = outImg.data;
+            for (let p = 0; p < n; p++) {
+                let r = 0, g = 0, b = 0;
+                if (cannyStage === 'gradient' || cannyStage === 'nms') {
+                    const v = Math.min(255, (cannyStage === 'gradient' ? mag[p] : nms[p]) * 4);
+                    r = g = b = v;
+                } else if (cannyStage === 'hysteresis') {
+                    if (state[p] === 2) { r = g = b = 255; }
+                    else if (state[p] === 1) { r = 245; g = 158; b = 11; } // weak = amber
+                } else if (isEdge[p]) {
+                    r = g = b = 255;
+                }
+                dst[p * 4] = r;
+                dst[p * 4 + 1] = g;
+                dst[p * 4 + 2] = b;
+                dst[p * 4 + 3] = 255;
+            }
+            return outImg;
+        }
 
-            for (let i = 0; i < dataset.length; i++) {
-                const pixel = dataset[i];
-                const clusterCentroid = centroids[pixel.cluster];
-                
-                outData[pixel.idx] = clusterCentroid.r;
-                outData[pixel.idx+1] = clusterCentroid.g;
-                outData[pixel.idx+2] = clusterCentroid.b;
-                outData[pixel.idx+3] = 255;
+        // HSL (0..1) to RGB (0..255) for distinct region colors
+        function hslToRgb(h, s, l) {
+            const f = (k) => {
+                const t = (k + h * 12) % 12;
+                const a = s * Math.min(l, 1 - l);
+                return Math.round(255 * (l - a * Math.max(-1, Math.min(t - 3, 9 - t, 1))));
+            };
+            return [f(0), f(8), f(4)];
+        }
+
+        // ALGORITHM: MARKER-BASED WATERSHED
+        function applyWatershed(imgData) {
+            const width = imgData.width;
+            const height = imgData.height;
+            const n = width * height;
+            const src = imgData.data;
+            const markerThreshold = parseInt(wsMarkerSlider.value);
+            const minSize = parseInt(wsMinSizeSlider.value);
+
+            // Landscape: gradient magnitude in intensity-step units, quantized to 0..255
+            const { mag } = sobelGradients(toGrayFloat(imgData), width, height);
+            const grad = new Uint8Array(n);
+            for (let p = 0; p < n; p++) grad[p] = Math.min(255, Math.round(mag[p] / 4));
+
+            // Step 1: markers = connected flat areas (gradient < threshold) of at least minSize pixels
+            const labels = new Int32Array(n); // 0 = not yet flooded
+            const seen = new Uint8Array(n);
+            const stack = new Int32Array(n);
+            const component = new Int32Array(n);
+            const nb = new Int32Array(4);
+            let regionCount = 0;
+
+            for (let p = 0; p < n; p++) {
+                if (seen[p] || grad[p] >= markerThreshold) continue;
+                let sp = 0;
+                let size = 0;
+                stack[sp++] = p;
+                seen[p] = 1;
+                while (sp > 0) {
+                    const q = stack[--sp];
+                    component[size++] = q;
+                    const k = neighbors4(q, width, n, nb);
+                    for (let j = 0; j < k; j++) {
+                        const r = nb[j];
+                        if (!seen[r] && grad[r] < markerThreshold) {
+                            seen[r] = 1;
+                            stack[sp++] = r;
+                        }
+                    }
+                }
+                if (size >= minSize) {
+                    regionCount++;
+                    for (let i = 0; i < size; i++) labels[component[i]] = regionCount;
+                }
             }
 
-            ctxOutput.putImageData(outImg, 0, 0);
+            if (regionCount === 0) {
+                // No flat area is big enough: flood everything from the flattest pixel
+                let best = 0;
+                for (let p = 1; p < n; p++) if (grad[p] < grad[best]) best = p;
+                labels[best] = 1;
+                regionCount = 1;
+            }
+
+            // Step 2: flood from the markers, lowest gradient first (bucket queue over 256 levels).
+            // Seed the queue from a snapshot so pixels labeled during seeding don't cascade in scan order.
+            const buckets = Array.from({ length: 256 }, () => []);
+            const markerLabels = labels.slice();
+            for (let p = 0; p < n; p++) {
+                if (markerLabels[p] === 0) continue;
+                const k = neighbors4(p, width, n, nb);
+                for (let j = 0; j < k; j++) {
+                    const q = nb[j];
+                    if (labels[q] === 0) {
+                        labels[q] = labels[p];
+                        buckets[grad[q]].push(q);
+                    }
+                }
+            }
+            for (let level = 0; level < 256; level++) {
+                const bucket = buckets[level];
+                for (let i = 0; i < bucket.length; i++) { // bucket may grow while we iterate
+                    const p = bucket[i];
+                    const k = neighbors4(p, width, n, nb);
+                    for (let j = 0; j < k; j++) {
+                        const q = nb[j];
+                        if (labels[q] === 0) {
+                            labels[q] = labels[p];
+                            buckets[Math.max(grad[q], level)].push(q);
+                        }
+                    }
+                }
+                buckets[level] = null;
+            }
+
+            wsStatus.innerText = `${regionCount} marker${regionCount === 1 ? '' : 's'} → ${regionCount} region${regionCount === 1 ? '' : 's'}`;
+
+            // Step 3: render
+            const outImg = ctxOutput.createImageData(width, height);
+            const dst = outImg.data;
+            const colors = new Uint8Array((regionCount + 1) * 3);
+
+            if (watershedMode === 'colors') {
+                for (let L = 1; L <= regionCount; L++) {
+                    const [r, g, b] = hslToRgb((L * 0.618033988749895) % 1, 0.6, 0.55);
+                    colors[L * 3] = r; colors[L * 3 + 1] = g; colors[L * 3 + 2] = b;
+                }
+            } else if (watershedMode === 'mean') {
+                const sums = new Float64Array((regionCount + 1) * 3);
+                const counts = new Uint32Array(regionCount + 1);
+                for (let p = 0; p < n; p++) {
+                    const L = labels[p];
+                    sums[L * 3] += src[p * 4];
+                    sums[L * 3 + 1] += src[p * 4 + 1];
+                    sums[L * 3 + 2] += src[p * 4 + 2];
+                    counts[L]++;
+                }
+                for (let L = 1; L <= regionCount; L++) {
+                    for (let c = 0; c < 3; c++) colors[L * 3 + c] = Math.round(sums[L * 3 + c] / Math.max(1, counts[L]));
+                }
+            }
+
+            for (let p = 0; p < n; p++) {
+                const L = labels[p];
+                const x = p % width;
+                const boundary = (x < width - 1 && labels[p + 1] !== L) || (p < n - width && labels[p + width] !== L);
+                const i = p * 4;
+                if (watershedMode === 'boundaries') {
+                    if (boundary) { dst[i] = 239; dst[i + 1] = 68; dst[i + 2] = 68; }
+                    else { dst[i] = src[i]; dst[i + 1] = src[i + 1]; dst[i + 2] = src[i + 2]; }
+                } else if (watershedMode === 'colors' && boundary) {
+                    dst[i] = 17; dst[i + 1] = 24; dst[i + 2] = 39; // thin dark watershed lines
+                } else {
+                    dst[i] = colors[L * 3]; dst[i + 1] = colors[L * 3 + 1]; dst[i + 2] = colors[L * 3 + 2];
+                }
+                dst[i + 3] = 255;
+            }
+            return outImg;
+        }
+
+        // ALGORITHM 3: K-MEANS COLOR CLUSTERING (k-means++ initialization, seeded for repeatable results)
+
+        // Small seeded PRNG (mulberry32) so a given seed always gives the same clustering
+        function mulberry32(seed) {
+            return function() {
+                seed |= 0;
+                seed = (seed + 0x6D2B79F5) | 0;
+                let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // Button: pick a new random start and recompute
+        function rerunKMeans() {
+            kmeansSeed = (Math.random() * 4294967296) >>> 0;
+            processImage();
+        }
+
+        function applyKMeans(imgData) {
+            const k = parseInt(kmeansKSlider.value);
+            const maxIterations = parseInt(kmeansIterSlider.value);
+            const src = imgData.data;
+            const n = imgData.width * imgData.height;
+            const rand = mulberry32(kmeansSeed);
+
+            const centroids = new Float64Array(k * 3);
+            const labels = new Uint8Array(n);
+
+            // Squared Euclidean distance between pixel p and centroid c in RGB space
+            const dist2 = (p, c) => {
+                const dr = src[p * 4] - centroids[c * 3];
+                const dg = src[p * 4 + 1] - centroids[c * 3 + 1];
+                const db = src[p * 4 + 2] - centroids[c * 3 + 2];
+                return dr * dr + dg * dg + db * db;
+            };
+            const setCentroidFromPixel = (c, p) => {
+                centroids[c * 3] = src[p * 4];
+                centroids[c * 3 + 1] = src[p * 4 + 1];
+                centroids[c * 3 + 2] = src[p * 4 + 2];
+            };
+
+            // Step 1: k-means++ initialization (spread initial centroids apart)
+            setCentroidFromPixel(0, Math.floor(rand() * n));
+            const nearest = new Float64Array(n).fill(Infinity);
+            for (let c = 1; c < k; c++) {
+                let total = 0;
+                for (let p = 0; p < n; p++) {
+                    const d = dist2(p, c - 1);
+                    if (d < nearest[p]) nearest[p] = d;
+                    total += nearest[p];
+                }
+                let pick = Math.floor(rand() * n); // Fallback if every pixel is identical
+                if (total > 0) {
+                    let r = rand() * total;
+                    for (let p = 0; p < n; p++) {
+                        r -= nearest[p];
+                        if (r <= 0) { pick = p; break; }
+                    }
+                }
+                setCentroidFromPixel(c, pick);
+            }
+
+            // Step 2 & 3: Iterate Assignment & Centroid update until stable
+            let iterationsRun = 0;
+            let converged = false;
+            const sums = new Float64Array(k * 3);
+            const counts = new Uint32Array(k);
+
+            for (let iter = 0; iter < maxIterations; iter++) {
+                iterationsRun = iter + 1;
+                let changed = 0;
+                sums.fill(0);
+                counts.fill(0);
+
+                // Assignment Step
+                for (let p = 0; p < n; p++) {
+                    let best = 0;
+                    let bestDist = Infinity;
+                    for (let c = 0; c < k; c++) {
+                        const d = dist2(p, c);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            best = c;
+                        }
+                    }
+                    if (labels[p] !== best) changed++;
+                    labels[p] = best;
+                    counts[best]++;
+                    sums[best * 3] += src[p * 4];
+                    sums[best * 3 + 1] += src[p * 4 + 1];
+                    sums[best * 3 + 2] += src[p * 4 + 2];
+                }
+
+                // Update Step (empty clusters keep their previous centroid)
+                for (let c = 0; c < k; c++) {
+                    if (counts[c] === 0) continue;
+                    centroids[c * 3] = sums[c * 3] / counts[c];
+                    centroids[c * 3 + 1] = sums[c * 3 + 1] / counts[c];
+                    centroids[c * 3 + 2] = sums[c * 3 + 2] / counts[c];
+                }
+
+                if (iter > 0 && changed === 0) {
+                    converged = true;
+                    break;
+                }
+            }
+
+            kmeansStatus.innerText = converged
+                ? `Converged after ${iterationsRun} of max ${maxIterations} iterations`
+                : `Stopped at max ${maxIterations} iterations (not fully converged)`;
+
+            // Generate Output Visual: each pixel takes its cluster's mean color
+            const outImg = ctxOutput.createImageData(imgData.width, imgData.height);
+            const outData = outImg.data;
+            for (let p = 0; p < n; p++) {
+                const c = labels[p];
+                outData[p * 4] = Math.round(centroids[c * 3]);
+                outData[p * 4 + 1] = Math.round(centroids[c * 3 + 1]);
+                outData[p * 4 + 2] = Math.round(centroids[c * 3 + 2]);
+                outData[p * 4 + 3] = 255;
+            }
+            return outImg;
         }
 
         // ALGORITHM 4: REGION GROWING
@@ -1047,67 +1795,58 @@
             const sx = selectedSeed.x;
             const sy = selectedSeed.y;
             const tolerance = parseInt(regionTolSlider.value);
+            const toleranceSq = tolerance * tolerance;
             const use8Connectivity = regionDiagonal.checked;
 
-            // Seed color reference values
+            // Seed color reference values (taken after preprocessing)
             const seedIdx = (sy * width + sx) * 4;
             const seedR = src[seedIdx];
             const seedG = src[seedIdx+1];
             const seedB = src[seedIdx+2];
+            regionSeedColor.innerText = `rgb(${seedR},${seedG},${seedB})`;
 
-            // Setup tracking matrices
+            // Neighborhood structure
+            const offsets = use8Connectivity
+                ? [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]
+                : [[0, -1], [-1, 0], [1, 0], [0, 1]];
+
+            // BFS with a typed-array queue (each pixel is enqueued at most once)
             const visited = new Uint8Array(width * height);
-            const queue = [];
-
-            // Add Seed coordinate to queue
-            queue.push({ x: sx, y: sy });
+            const queue = new Int32Array(width * height);
+            let head = 0;
+            let tail = 0;
+            queue[tail++] = sy * width + sx;
             visited[sy * width + sx] = 1;
 
-            while (queue.length > 0) {
-                const current = queue.shift();
-                const cx = current.x;
-                const cy = current.y;
+            while (head < tail) {
+                const current = queue[head++];
+                const cx = current % width;
+                const cy = (current - cx) / width;
 
-                // Colorize clustered region as target highlight (Neon Green overlay)
-                const currentIdx = (cy * width + cx) * 4;
+                // Colorize grown region as target highlight (Neon Green overlay)
+                const currentIdx = current * 4;
                 dst[currentIdx] = 16;
                 dst[currentIdx+1] = 185;
                 dst[currentIdx+2] = 129;
                 dst[currentIdx+3] = 255;
 
-                // Define neighborhood structure
-                let neighbors = [];
-                if (use8Connectivity) {
-                    neighbors = [
-                        {x: cx - 1, y: cy - 1}, {x: cx, y: cy - 1}, {x: cx + 1, y: cy - 1},
-                        {x: cx - 1, y: cy},                         {x: cx + 1, y: cy},
-                        {x: cx - 1, y: cy + 1}, {x: cx, y: cy + 1}, {x: cx + 1, y: cy + 1}
-                    ];
-                } else {
-                    neighbors = [
-                        {x: cx, y: cy - 1},
-                        {x: cx - 1, y: cy}, {x: cx + 1, y: cy},
-                        {x: cx, y: cy + 1}
-                    ];
-                }
+                for (const [dx, dy] of offsets) {
+                    const nx = cx + dx;
+                    const ny = cy + dy;
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
 
-                for (let n of neighbors) {
-                    if (n.x >= 0 && n.x < width && n.y >= 0 && n.y < height) {
-                        const nIdx = n.y * width + n.x;
-                        if (visited[nIdx] === 0) {
-                            const pIdx = nIdx * 4;
-                            const pr = src[pIdx];
-                            const pg = src[pIdx+1];
-                            const pb = src[pIdx+2];
+                    const nIdx = ny * width + nx;
+                    if (visited[nIdx]) continue;
 
-                            // Distance evaluation (Euclidean or absolute intensity difference)
-                            const dist = Math.sqrt((pr - seedR)**2 + (pg - seedG)**2 + (pb - seedB)**2);
+                    const pIdx = nIdx * 4;
+                    const dr = src[pIdx] - seedR;
+                    const dg = src[pIdx+1] - seedG;
+                    const db = src[pIdx+2] - seedB;
 
-                            if (dist <= tolerance) {
-                                queue.push(n);
-                                visited[nIdx] = 1;
-                            }
-                        }
+                    // Euclidean color distance to the seed
+                    if (dr * dr + dg * dg + db * db <= toleranceSq) {
+                        visited[nIdx] = 1;
+                        queue[tail++] = nIdx;
                     }
                 }
             }
@@ -1117,10 +1856,7 @@
                 if (visited[i] === 0) {
                     const idx = i * 4;
                     // Draw original desaturated background
-                    const r = src[idx];
-                    const g = src[idx+1];
-                    const b = src[idx+2];
-                    const gray = 0.2 * r + 0.2 * g + 0.2 * b; // highly dimmed
+                    const gray = 0.2 * (src[idx] + src[idx+1] + src[idx+2]); // highly dimmed
                     dst[idx] = gray;
                     dst[idx+1] = gray;
                     dst[idx+2] = gray + 10; // Blue shift
@@ -1164,11 +1900,7 @@
 
             baseImage = new Image();
             baseImage.src = canvasInput.toDataURL();
-            baseImage.onload = () => {
-                selectedSeed = null;
-                seedMarker.classList.add('hidden');
-                processImage();
-            };
+            baseImage.onload = onBaseImageReady;
         }
     </script>
 </body>
